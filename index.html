@@ -5,8 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>CodeStudioPro</title>
+    
+    <!-- Librerías necesarias -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.2.96/css/materialdesignicons.min.css">
+    
+    <!-- Skulpt (Python en el navegador) -->
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+
     <style>
         :root {
             --bg-main: #1e1e1e; --bg-sidebar: #252526; --bg-active: #094771; --bg-hover: #2a2d2e;
@@ -15,38 +22,57 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; outline: none; user-select: none; }
         body { height: 100vh; width: 100vw; overflow: hidden; background-color: var(--bg-main); color: var(--text-main); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+        
+        /* --- PANTALLA DE INICIO (SPLASH) --- */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1e1e1e 0%, #252526 100%);
+            z-index: 9999; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center;
+            padding: 20px; transition: opacity 0.5s, visibility 0.5s;
+        }
+        #splash-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .splash-logo { font-size: 48px; color: var(--accent); margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; text-shadow: 0 0 10px rgba(0,122,204,0.5); }
+        .splash-sub { font-size: 16px; color: var(--text-muted); max-width: 600px; line-height: 1.5; margin-bottom: 30px; }
+        .splash-btn { padding: 12px 30px; background: var(--accent); color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; transition: transform 0.2s; margin: 5px; }
+        .splash-btn:hover { transform: scale(1.05); }
+        .splash-btn.secondary { background: #333; border: 1px solid var(--border); }
+        .splash-footer { position: absolute; bottom: 20px; font-size: 12px; color: #666; }
+        
+        /* --- Modal Info --- */
+        .info-modal-content { background: var(--bg-sidebar); padding: 30px; border-radius: 8px; max-width: 500px; text-align: left; line-height: 1.6; font-size: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .info-modal-content h2 { color: var(--accent); margin-bottom: 15px; text-align: center; }
+        .info-btn-fb { display: inline-flex; align-items: center; gap: 8px; background: #1877F2; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; margin-top: 15px; width: 100%; justify-content: center; font-weight: bold; }
+
+        /* --- Layout Principal --- */
         .app-container { flex: 1; display: flex; overflow: hidden; }
 
-        /* --- Activity Bar --- */
-        .activity-bar { width: 48px; background-color: #333; display: flex; flex-direction: column; align-items: center; padding-top: 5px; border-right: 1px solid var(--border); z-index: 20; }
-        .action-item { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #858585; position: relative; }
-        .action-item:hover { color: white; }
-        .action-item.active { color: white; }
+        /* --- Activity Bar (Color solicitado #007ACC) --- */
+        .activity-bar { width: 48px; background-color: var(--accent); display: flex; flex-direction: column; align-items: center; padding-top: 5px; border-right: 1px solid rgba(255,255,255,0.1); z-index: 20; }
+        .action-item { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgba(255,255,255,0.8); position: relative; }
+        .action-item:hover { color: white; background: rgba(255,255,255,0.1); }
+        .action-item.active { color: white; background: rgba(0,0,0,0.2); }
         .action-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background-color: white; }
 
         /* --- Sidebar --- */
         .sidebar { width: 260px; min-width: 260px; background-color: var(--bg-sidebar); display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; transition: width 0.2s; z-index: 15; }
         .sidebar.hidden { width: 0; min-width: 0; border-right: none; }
-        .sidebar-title { padding: 10px 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #bbb; background: var(--bg-title); border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; }
-        .sidebar-title:hover { background: var(--bg-hover); }
-
-        /* Toolbar */
+        
+        /* Sidebar Title (Color solicitado #007ACC) */
+        .sidebar-title { padding: 10px 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); background: var(--bg-title); border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; }
+        
         .explorer-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 8px; height: 28px; border-bottom: 1px solid var(--border); background: var(--bg-sidebar); }
         .explorer-btn { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted); border-radius: 3px; font-size: 16px; }
         .explorer-btn:hover { background: rgba(255,255,255,0.1); color: white; }
         
-        /* File List & Tree */
+        /* Tree items */
         .file-list { flex: 1; overflow-y: auto; padding-top: 4px; }
         .tree-item { display: flex; align-items: center; padding: 4px 8px; cursor: pointer; font-size: 13px; color: var(--text-main); position: relative; border-left: 3px solid transparent; }
         .tree-item:hover { background: var(--bg-hover); }
         .tree-item:hover .delete-btn { opacity: 1; }
-        .tree-item.selected { background: var(--bg-hover); border-left-color: var(--accent); } 
         .tree-item.active { background: var(--bg-active); color: white; } 
-        .tree-item.drag-over { background: #3a3d41; border: 1px dashed var(--accent); }
-        
         .delete-btn { margin-left: auto; opacity: 0; color: var(--text-muted); padding: 2px; border-radius: 3px; background: transparent; border: none; cursor: pointer; display:flex; }
         .delete-btn:hover { color: var(--danger); background: rgba(255,255,255,0.1); }
-
         .tree-folder-content { padding-left: 12px; display: none; }
         .tree-folder-content.open { display: block; }
         .tree-icon { width: 16px; height: 16px; margin-right: 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
@@ -71,17 +97,40 @@
         .preview-pane { width: 0; background: white; display: flex; flex-direction: column; overflow: hidden; }
         .preview-pane.open { width: 40%; min-width: 150px; }
         .preview-header { height: 35px; background: var(--bg-sidebar); display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--border); justify-content: space-between; font-size: 12px; color: var(--text-main); flex-shrink: 0; }
+        #preview-title { color: var(--accent); font-weight: 500; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #preview-frame { flex: 1; border: none; background: white; width: 100%; height: 100%; }
+
+        /* Consola */
+        .bottom-panel { height: 0; background: var(--bg-sidebar); border-top: 1px solid var(--border); display: flex; flex-direction: column; transition: height 0.2s; z-index: 12; overflow: hidden;}
+        .bottom-panel.open { height: 200px; }
+        .panel-header { height: 30px; display: flex; align-items: center; padding: 0 10px; background: var(--bg-main); border-bottom: 1px solid var(--border); justify-content: space-between; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+        #console-output { flex: 1; padding: 10px; font-family: 'Consolas', monospace; font-size: 13px; overflow-y: auto; user-select: text; white-space: pre-wrap; }
+        .log-log { color: #ccc; } .log-error { color: var(--danger); } .log-warn { color: #cca700; } .log-info { color: var(--accent); }
 
         /* Status Bar */
         .status-bar { height: 22px; background-color: var(--accent); display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; color: white; align-items: center; z-index: 20; }
+        .status-group { display: flex; align-items: center; height: 100%; }
+        .status-item { padding: 0 8px; height: 100%; display: flex; align-items: center; cursor: pointer; }
+        .status-item:hover { background: rgba(255,255,255,0.12); }
+        /* Dropdown Tab Size */
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content { display: none; position: absolute; bottom: 100%; left: 0; background-color: var(--bg-sidebar); min-width: 100px; box-shadow: 0px -8px 16px 0px rgba(0,0,0,0.2); z-index: 1; border: 1px solid var(--border); border-bottom: none; }
+        .dropdown-content span { color: var(--text-main); padding: 8px 12px; text-decoration: none; display: block; font-size: 12px; }
+        .dropdown-content span:hover { background-color: var(--bg-hover); }
+        .dropdown:hover .dropdown-content { display: block; }
 
-        /* Extension Modal */
+        /* Modals */
         .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.6); z-index: 100; display: none; justify-content: center; align-items: center; }
         .modal-overlay.open { display: flex; }
-        .modal-content { background: var(--bg-sidebar); width: 90%; max-width: 600px; height: 80%; border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
-        .modal-header { padding: 15px 20px; background: var(--bg-main); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-        .modal-body { flex: 1; overflow-y: auto; padding: 10px; }
+        .modal-box { background: var(--bg-sidebar); width: 90%; max-width: 600px; max-height: 80%; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; }
+        .modal-header { padding: 15px 20px; background: var(--bg-main); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .modal-body { padding: 20px; overflow-y: auto; }
+        .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #333; }
+        .setting-label h3 { font-size: 14px; margin-bottom: 4px; }
+        .setting-label p { font-size: 12px; color: var(--text-muted); }
+        select, input[type=number] { background: #3c3c3c; border: 1px solid #555; color: white; padding: 5px; border-radius: 4px; }
+
+        /* Extensiones */
         .extension-item { display: flex; padding: 10px; border-bottom: 1px solid var(--border); }
         .extension-item:hover { background: var(--bg-hover); }
         .ext-icon { width: 42px; height: 42px; background: #333; margin-right: 10px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 24px; color: white; }
@@ -97,7 +146,7 @@
             .sidebar.hidden { transform: translateX(-120%); width: 260px; }
             .preview-pane.open { position: absolute; right: 0; top: 35px; bottom: 0; width: 100% !important; z-index: 5; }
             .resizer { display: none !important; }
-            .touch-toolbar { position: fixed; bottom: 22px; left: 0; right: 0; height: 45px; background: rgba(37, 37, 38, 0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; z-index: 100; }
+            .touch-toolbar { position: fixed; bottom: 22px; left: 0; right: 0; height: 45px; background: rgba(37, 37, 38, 0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; padding: 0 5px; z-index: 100; }
             .touch-btn { background: #333; border: none; color: white; width: 40px; height: 32px; border-radius: 4px; display: flex; justify-content: center; align-items: center; font-size: 18px; cursor: pointer; }
         }
         @media (min-width: 769px) { .touch-toolbar { display: none; } }
@@ -106,16 +155,41 @@
 </head>
 <body>
 
+    <!-- 1. PANTALLA DE INICIO -->
+    <div id="splash-screen">
+        <div class="splash-logo"><i class="mdi mdi-code-braces"></i> CodeStudioPro</div>
+        <div class="splash-sub">
+            Un entorno de desarrollo ligero y potente, diseñado con el corazón para todos aquellos con hardware limitado. Porque la creatividad no debería tener requisitos de sistema.
+        </div>
+        <div style="display:flex; gap:10px;">
+            <button class="splash-btn" onclick="startApp()"><i class="mdi mdi-play"></i> Iniciar Editor</button>
+            <button class="splash-btn secondary" onclick="showInfo()"><i class="mdi mdi-information"></i> Info</button>
+        </div>
+        <div class="splash-footer">Creado por Aldo Arturo</div>
+    </div>
+
+    <!-- Modal Info Detallada -->
+    <div class="modal-overlay" id="info-modal" onclick="if(event.target === this) this.classList.remove('open')">
+        <div class="info-modal-content">
+            <h2>Sobre este Proyecto</h2>
+            <p>CodeStudioPro ha sido creado con el corazón y dedicado a las personas que han tenido muchas limitaciones porque su PC o computadora es bastante vieja y no puede tener VS Code oficial.</p>
+            <p style="margin-top:10px;">Por eso tenemos este mini proyecto que no es exactamente como el original, pero es bastante convincente y funcional.</p>
+            <p style="margin-top:10px;">Yo, Aldo Arturo, soy el creador de esto. ¡Espero lo disfruten!</p>
+            <a href="https://www.facebook.com/al2elbry/" target="_blank" class="info-btn-fb"><i class="mdi mdi-facebook"></i> Visitar mi Facebook</a>
+        </div>
+    </div>
+
+    <!-- APLICACIÓN PRINCIPAL -->
     <div class="app-container">
-        <!-- Activity Bar -->
+        
+        <!-- Activity Bar (Fondo #007ACC) -->
         <div class="activity-bar">
             <div class="action-item active" id="btn-explorer" title="Explorador" onclick="toggleExplorer()"><i class="mdi mdi-file-document-multiple-outline" style="font-size: 24px;"></i></div>
-            <div class="action-item" title="Buscar" onclick="alert('Buscar')"><i class="mdi mdi-magnify" style="font-size: 24px;"></i></div>
             <div class="action-item" title="Extensiones" onclick="toggleExtensions()"><i class="mdi mdi-puzzle" style="font-size: 24px;"></i></div>
             <div class="action-item" title="Guardar ZIP" onclick="saveProjectAsZip()"><i class="mdi mdi-folder-zip" style="font-size: 24px;"></i></div>
             <div class="action-item" title="Consola" onclick="toggleConsole()"><i class="mdi mdi-console" style="font-size: 24px;"></i></div>
             <div style="flex:1;"></div>
-            <div class="action-item" title="Configuración" onclick="alert('Configuración')"><i class="mdi mdi-cog-outline" style="font-size: 24px;"></i></div>
+            <div class="action-item" title="Configuración" onclick="toggleSettings()"><i class="mdi mdi-cog-outline" style="font-size: 24px;"></i></div>
         </div>
 
         <!-- Sidebar -->
@@ -128,7 +202,7 @@
                 <div class="explorer-btn" onclick="handleCreateFile()" title="Nuevo Archivo"><i class="mdi mdi-file-plus-outline"></i></div>
                 <div class="explorer-btn" onclick="handleCreateFolder()" title="Nueva Carpeta"><i class="mdi mdi-folder-plus-outline"></i></div>
                 <div class="explorer-btn" onclick="refreshExplorer()" title="Actualizar"><i class="mdi mdi-refresh"></i></div>
-                <div class="explorer-btn" onclick="document.getElementById('import-media-input').click()" title="Importar Multimedia"><i class="mdi mdi-file-image-plus-outline"></i></div>
+                <div class="explorer-btn" onclick="document.getElementById('import-media-input').click()" title="Importar"><i class="mdi mdi-file-image-plus-outline"></i></div>
                 <input type="file" id="import-media-input" accept="image/*,video/*,audio/*" multiple onchange="handleMediaImport(this.files)">
                 <div class="explorer-btn" onclick="document.getElementById('import-zip-input').click()" title="Importar ZIP"><i class="mdi mdi-zip-box"></i></div>
                 <input type="file" id="import-zip-input" accept=".zip" onchange="handleZipImport(this.files[0])">
@@ -147,40 +221,48 @@
                 <div class="resizer" id="resizer"></div>
                 <div class="preview-pane open" id="preview-pane">
                     <div class="preview-header">
-                        <span>VISTA PREVIA EN VIVO</span>
-                        <i class="mdi mdi-close" onclick="toggleLivePreview()" style="cursor:pointer"></i>
+                        <span>VISTA PREVIA</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span id="preview-title" style="font-size: 11px; color: #007acc;"></span>
+                            <i class="mdi mdi-close" onclick="toggleLivePreview()" style="cursor:pointer"></i>
+                        </div>
                     </div>
                     <iframe id="preview-frame" sandbox="allow-scripts allow-same-origin"></iframe>
                 </div>
             </div>
             
+            <!-- Consola Mejorada -->
             <div class="bottom-panel" id="bottom-panel">
-                <div class="panel-header"><span>CONSOLA</span><i class="mdi mdi-close" onclick="toggleConsole()" style="cursor:pointer"></i></div>
+                <div class="panel-header">
+                    <span><i class="mdi mdi-console" style="margin-right:5px;"></i> CONSOLA</span>
+                    <div style="display:flex; gap:5px;">
+                        <i class="mdi mdi-delete" title="Limpiar" onclick="document.getElementById('console-output').innerHTML=''" style="cursor:pointer"></i>
+                        <i class="mdi mdi-close" onclick="toggleConsole()" style="cursor:pointer"></i>
+                    </div>
+                </div>
                 <div id="console-output"></div>
             </div>
         </div>
     </div>
 
-    <!-- Modal Extensiones -->
-    <div class="modal-overlay" id="ext-modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <i class="mdi mdi-puzzle" style="font-size:20px;"></i>
-                    <span style="font-weight:bold;">Marketplace de Extensiones</span>
-                </div>
-                <i class="mdi mdi-close" onclick="toggleExtensions()" style="cursor:pointer; font-size:20px;"></i>
-            </div>
-            <div class="modal-body" id="ext-list"></div>
-        </div>
-    </div>
-
     <!-- Status Bar -->
     <div class="status-bar">
-        <div class="status-group" style="display:flex; align-items:center;">
-             <span id="status-msg">CodeStudioPro</span>
+        <div class="status-group">
+            <!-- Selector de Tabulaciones -->
+            <div class="dropdown">
+                <div class="status-item" id="tab-size-btn">Espacios: 4</div>
+                <div class="dropdown-content">
+                    <span onclick="setTabSize(2)">2 Espacios</span>
+                    <span onclick="setTabSize(4)">4 Espacios</span>
+                    <span onclick="setTabSize(6)">6 Espacios</span>
+                    <span onclick="setTabSize(8)">8 Espacios</span>
+                </div>
+            </div>
+            <div class="status-item" onclick="runCode()"><i class="mdi mdi-play"></i> Ejecutar</div>
         </div>
-        <div class="status-group"><span id="status-lang">HTML</span></div>
+        <div class="status-group">
+            <div class="status-item" id="status-lang">HTML</div>
+        </div>
     </div>
 
     <!-- Touch Toolbar -->
@@ -191,66 +273,62 @@
         <button class="touch-btn" onclick="toggleLivePreview()" style="color: #4ec9b0;"><i class="mdi mdi-eye"></i></button>
     </div>
 
+    <!-- Modales -->
+    <div class="modal-overlay" id="ext-modal"><div class="modal-box"><div class="modal-header">Extensiones <i class="mdi mdi-close" style="cursor:pointer" onclick="closeExtensionsModal()"></i></div><div class="modal-body" id="ext-list"></div></div></div>
+    <div class="modal-overlay" id="settings-modal"><div class="modal-box"><div class="modal-header">Configuración <i class="mdi mdi-close" style="cursor:pointer" onclick="closeSettingsModal()"></i></div><div class="modal-body" id="settings-body"></div></div></div>
+
     <!-- Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
     <script>
-        // --- 1. Sistema de Archivos Virtual ---
+        // --- Configuración Inicial ---
         const DEFAULT_FS = {
             'index.html': { type: 'file', content: `<!DOCTYPE html>
 <html lang="es">
 <head>
-    <title>CodeStudioPro</title>
+    <title>CodeStudioPro - Mi Proyecto</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="app">
-        <h1>Hola CodeStudioPro</h1>
-        <p>Este texto ahora debería ser rojo y estar centrado.</p>
-        <p>Intenta editar el archivo style.css y mira los cambios.</p>
+        <h1>Hola Mundo</h1>
+        <p>Abre la consola para ver los logs.</p>
     </div>
     <script src="script.js"><\/script>
 </body>
 </html>` },
-            'style.css': { type: 'file', content: `/* Estilos globales */
-body { 
-    background-color: #1e1e1e; 
-    color: white; 
-    font-family: sans-serif; 
-    display: flex; 
-    justify-content: center; 
-    align-items: center; 
-    min-height: 100vh; 
-    margin: 0; 
-}
-.app { 
-    text-align: center; 
-    background: #252526; 
-    padding: 20px; 
-    border-radius: 8px; 
-    box-shadow: 0 4px 10px rgba(0,0,0,0.5); 
-}
-h1 { color: #ff5555; }` },
-            'script.js': { type: 'file', content: `console.log("CodeStudioPro iniciado correctamente");
-document.addEventListener('DOMContentLoaded', () => {
-    console.log("DOM Cargado");
-});` }
+            'style.css': { type: 'file', content: `body { background: #1e1e1e; color: white; font-family: sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n.app { text-align: center; }\nh1 { color: #007acc; }` },
+            'script.js': { type: 'file', content: `console.log("JavaScript funcionando");\nconsole.warn("Esto es una advertencia");` },
+            'main.py': { type: 'file', content: `# Python en el navegador!\nimport sys\n\nprint("Hola desde Python!")\nprint("Version:", sys.version)` }
         };
 
-        let virtualFS = JSON.parse(localStorage.getItem('nexusFS')) || JSON.parse(JSON.stringify(DEFAULT_FS));
+        let virtualFS = JSON.parse(localStorage.getItem('csp_fs')) || JSON.parse(JSON.stringify(DEFAULT_FS));
         let currentFile = null;
         let openTabs = [];
         let selectedFolder = null;
         let isLive = true;
         let editor;
-        let installedExtensions = JSON.parse(localStorage.getItem('csp_extensions') || '[]');
+        let installedExtensions = JSON.parse(localStorage.getItem('csp_ext') || '[]');
+        let currentFontSize = parseInt(localStorage.getItem('editor_font_size')) || 14;
 
-        // --- 2. Inicialización Monaco ---
+        // --- Funciones de UI ---
+        function startApp() { document.getElementById('splash-screen').classList.add('hidden'); }
+        function showInfo() { document.getElementById('info-modal').classList.add('open'); }
+        function closeExtensionsModal() { document.getElementById('ext-modal').classList.remove('open'); }
+        function closeSettingsModal() { document.getElementById('settings-modal').classList.remove('open'); }
+        
+        // --- Monaco Setup ---
         require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' }});
         require(['vs/editor/editor.main'], function() {
+            // Definir tema personalizado
+            monaco.editor.defineTheme('csp-dark', {
+                base: 'vs-dark', inherit: true,
+                rules: [{ background: '1e1e1e' }],
+                colors: { 'editor.background': '#1e1e1e', 'editorLineNumber.foreground': '#858585' }
+            });
+
             editor = monaco.editor.create(document.getElementById('editor-container'), {
-                value: '',
-                theme: 'vs-dark',
-                automaticLayout: true, fontSize: 16, minimap: { enabled: false }, wordWrap: 'on'
+                value: '', theme: 'csp-dark',
+                automaticLayout: true, fontSize: currentFontSize, minimap: { enabled: false }, wordWrap: 'on', tabSize: 4
             });
 
             editor.onDidChangeModelContent(() => {
@@ -260,11 +338,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (isLive) updatePreview();
                 }
                 autoCloseTags();
+                detectLanguage();
             });
 
             initUI();
-            initExtensions(); 
+            initExtensions();
+            initSettings();
             initResizer();
+            
+            // Cargar Skulpt para Python
+            Sk.configure({ output: function(text) { logToConsole('log', text); }, read: function(x) { return Sk.builtinFiles.files[x]; } });
         });
         
         function autoCloseTags() {
@@ -275,36 +358,179 @@ document.addEventListener('DOMContentLoaded', () => {
             const textToCursor = lineContent.substring(0, position.column - 1);
             const match = textToCursor.match(/<([a-zA-Z][a-zA-Z0-9]*)\s*[^/]*>$/);
             if (match && !['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'].includes(match[1].toLowerCase())) {
-                const tag = match[1];
-                const pos = position.clone();
+                const tag = match[1]; const pos = position.clone();
                 editor.executeEdits("auto-close", [{ range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: `</${tag}>` }]);
                 editor.setPosition(pos);
             }
         }
 
-        // --- 3. Lógica FS ---
-        function saveState() { localStorage.setItem('nexusFS', JSON.stringify(virtualFS)); }
-        function updateFileContent(path, content) {
-            let node = virtualFS;
-            const parts = path.split('/'); const fileName = parts.pop();
-            for (let part of parts) node = node[part].content;
-            if (node[fileName]) node[fileName].content = content;
+        function detectLanguage() {
+            const model = editor.getModel();
+            if(!model) return;
+            const id = model.getLanguageId();
+            document.getElementById('status-lang').innerText = id.toUpperCase();
         }
 
+        function setTabSize(size) {
+            editor.updateOptions({ tabSize: size });
+            document.getElementById('tab-size-btn').innerText = `Espacios: ${size}`;
+        }
+
+        function setFontSize(size) {
+            currentFontSize = size;
+            editor.updateOptions({ fontSize: size });
+            localStorage.setItem('editor_font_size', size);
+            // Actualizar el valor en el input de configuración si está abierto
+            const fontSizeInput = document.querySelector('#settings-body input[type="number"]');
+            if (fontSizeInput) fontSizeInput.value = size;
+        }
+
+        // --- Consola ---
+        function logToConsole(type, msg) {
+            const output = document.getElementById('console-output');
+            const div = document.createElement('div');
+            div.className = `log-${type}`;
+            div.innerText = `> ${msg}`;
+            output.appendChild(div);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function toggleConsole() {
+            document.getElementById('bottom-panel').classList.toggle('open');
+        }
+
+        // --- Ejecución de Código (HTML/JS vs Python) ---
+        function runCode() {
+            toggleConsole();
+            const output = document.getElementById('console-output');
+            output.innerHTML = '';
+            
+            if (currentFile && currentFile.endsWith('.py')) {
+                logToConsole('info', `Ejecutando ${currentFile}...`);
+                try {
+                    Sk.misceval.asyncToPromise(function() {
+                        return Sk.importMainWithBody(currentFile, false, editor.getValue(), true);
+                    });
+                } catch(e) {
+                    logToConsole('error', e.toString());
+                }
+            } else {
+                updatePreview();
+            }
+        }
+
+        // --- Preview (Web) con extracción del título ---
+        function updatePreview() {
+            const iframe = document.getElementById('preview-frame');
+            let html = getFileContent(findHtmlFile(virtualFS));
+            if (!html) return;
+
+            // Extraer el título de la página
+            const titleMatch = html.match(/<title>(.*?)<\/title>/i);
+            const pageTitle = titleMatch ? titleMatch[1] : 'Sin título';
+            document.getElementById('preview-title').innerHTML = `<i class="mdi mdi-web"></i> ${pageTitle}`;
+
+            // Resolver enlaces
+            html = html.replace(/(href|src)="([^"]+)"/g, (match, attr, url) => {
+                if (url.startsWith('http') || url.startsWith('//') || url.startsWith('#') || url.startsWith('data:')) return match;
+                const fileObj = resolveFileObject(url);
+                if (fileObj) {
+                    if (fileObj.isMedia) return `${attr}="${fileObj.content}"`;
+                    const ext = url.split('.').pop().toLowerCase();
+                    const mimeTypes = { 'css': 'text/css', 'js': 'text/javascript' };
+                    const mime = mimeTypes[ext] || 'text/plain';
+                    return `${attr}="data:${mime};charset=utf-8,${encodeURIComponent(fileObj.content)}"`;
+                }
+                return match;
+            });
+
+            // Hook de consola
+            const consoleHook = `<script>
+                window.console = { 
+                    log: m => parent.postMessage({type:'log', msg:JSON.stringify(m)}, '*'), 
+                    error: m => parent.postMessage({type:'error', msg:m}, '*'),
+                    warn: m => parent.postMessage({type:'warn', msg:m}, '*')
+                };
+                window.onerror = (m,l,c) => parent.postMessage({type:'error', msg:m+' Line:'+c}, '*');
+            <\/script>`;
+            
+            iframe.srcdoc = consoleHook + html;
+        }
+
+        function findHtmlFile(obj) {
+            for(let k in obj) { if (obj[k].type === 'file' && k.endsWith('index.html')) return k; if (obj[k].type === 'folder') { let found = findHtmlFile(obj[k].content); if (found) return k + '/' + found; } }
+            return Object.keys(obj).find(k => k.endsWith('.html')) || null;
+        }
+        function resolveFileObject(url, obj = virtualFS) { let found = null; function search(node) { for (let key in node) { if (node[key].type === 'folder') search(node[key].content); else if (key === url || key === url.split('/').pop()) found = node[key]; } } search(obj); return found; }
+        
+        function toggleLivePreview() { const pane = document.getElementById('preview-pane'); const resizer = document.getElementById('resizer'); isLive = !isLive; pane.classList.toggle('open', isLive); resizer.style.display = isLive ? 'block' : 'none'; if (isLive) updatePreview(); }
+
+        // --- Extensiones ---
+        const EXTENSION_REGISTRY = [
+            { id: 'monokai.theme', name: 'Monokai Pro', icon: 'palette', install: () => monaco.editor.setTheme('vs') },
+            { id: 'python.support', name: 'Python Support', icon: 'language-python', install: () => {} },
+            { id: 'prettier', name: 'Prettier', icon: 'format-pilcrow', install: () => {} }
+        ];
+        
+        function toggleExtensions() { const modal = document.getElementById('ext-modal'); modal.classList.toggle('open'); if (modal.classList.contains('open')) populateExtensions(); }
+        function populateExtensions() {
+            const list = document.getElementById('ext-list'); list.innerHTML = '';
+            EXTENSION_REGISTRY.forEach(ext => {
+                const isInstalled = installedExtensions.includes(ext.id);
+                const div = document.createElement('div'); div.className = 'extension-item';
+                div.innerHTML = `<div class="ext-icon"><i class="mdi mdi-${ext.icon}"></i></div><div class="ext-details"><div class="ext-title">${ext.name}</div></div><button class="ext-btn ${isInstalled ? 'installed' : ''}" onclick="installExtension('${ext.id}')">${isInstalled ? 'Instalado' : 'Instalar'}</button>`;
+                list.appendChild(div);
+            });
+        }
+        function installExtension(id) { if(installedExtensions.includes(id)) return; installedExtensions.push(id); localStorage.setItem('csp_ext', JSON.stringify(installedExtensions)); populateExtensions(); alert('Extensión instalada!'); }
+
+        // --- Configuración ---
+        function toggleSettings() { document.getElementById('settings-modal').classList.toggle('open'); }
+        function initSettings() {
+            const body = document.getElementById('settings-body');
+            body.innerHTML = `
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Tamaño de Fuente</h3><p>Ajusta el tamaño de la fuente del editor</p></div>
+                    <input type="number" value="${currentFontSize}" min="8" max="30" step="1" onchange="setFontSize(parseInt(this.value))">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Word Wrap</h3><p>Ajuste de línea automático</p></div>
+                    <select onchange="editor.updateOptions({wordWrap: this.value})">
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Mini Map</h3><p>Mini mapa del código</p></div>
+                    <select onchange="editor.updateOptions({minimap: {enabled: this.value === 'true'}})">
+                        <option value="false">Off</option>
+                        <option value="true">On</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Tema del Editor</h3><p>Cambia la apariencia</p></div>
+                    <select onchange="editor.updateOptions({theme: this.value})">
+                        <option value="csp-dark">Dark (CSP)</option>
+                        <option value="vs-dark">Dark (VS)</option>
+                        <option value="vs">Light</option>
+                    </select>
+                </div>`;
+        }
+
+        // --- File System Helpers ---
+        function saveState() { localStorage.setItem('csp_fs', JSON.stringify(virtualFS)); }
+        function updateFileContent(path, content) { let node = virtualFS; const parts = path.split('/'); const fileName = parts.pop(); for (let part of parts) node = node[part].content; if (node[fileName]) node[fileName].content = content; }
         function initUI() { updateSidebar(); if (isLive) updatePreview(); const firstFile = findFirstFile(virtualFS, ''); if (firstFile) switchFile(firstFile); }
         function findFirstFile(obj, path) { for (let key in obj) { const item = obj[key]; const currentPath = path ? path + '/' + key : key; if (item.type === 'file') return currentPath; else { const found = findFirstFile(item.content, currentPath); if (found) return found; } } return null; }
         function updateSidebar() { const list = document.getElementById('file-list'); list.innerHTML = ''; renderTree(virtualFS, list, ''); }
-        
         function renderTree(obj, parentEl, currentPath) {
             const keys = Object.keys(obj).sort((a, b) => { if (obj[a].type === 'folder' && obj[b].type !== 'folder') return -1; if (obj[a].type !== 'folder' && obj[b].type === 'folder') return 1; return a.localeCompare(b); });
             keys.forEach(key => {
                 const item = obj[key]; const fullPath = currentPath ? currentPath + '/' + key : key;
-                const div = document.createElement('div');
-                div.dataset.path = fullPath;
+                const div = document.createElement('div'); div.dataset.path = fullPath;
                 if (item.type === 'folder') {
-                    const header = document.createElement('div');
-                    header.className = `tree-item ${selectedFolder === fullPath ? 'selected' : ''}`;
-                    header.innerHTML = `<div class="chevron"><i class="mdi mdi-chevron-right"></i></div><div class="tree-icon"><i class="mdi mdi-folder-outline"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'folder')" title="Eliminar Carpeta"><i class="mdi mdi-delete-outline"></i></button>`;
+                    const header = document.createElement('div'); header.className = `tree-item ${selectedFolder === fullPath ? 'selected' : ''}`;
+                    header.innerHTML = `<div class="chevron"><i class="mdi mdi-chevron-right"></i></div><div class="tree-icon"><i class="mdi mdi-folder-outline"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'folder')"><i class="mdi mdi-delete-outline"></i></button>`;
                     header.ondragover = (e) => { e.preventDefault(); header.classList.add('drag-over'); };
                     header.ondragleave = () => header.classList.remove('drag-over');
                     header.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); header.classList.remove('drag-over'); handleDrop(fullPath, e.dataTransfer.getData('path')); };
@@ -313,18 +539,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     div.appendChild(header); div.appendChild(content); parentEl.appendChild(div);
                     renderTree(item.content, content, fullPath);
                 } else {
-                    const fileDiv = document.createElement('div');
-                    fileDiv.className = `tree-item ${currentFile === fullPath ? 'active' : ''}`;
-                    fileDiv.draggable = true;
-                    const ext = key.split('.').pop().toLowerCase();
-                    let iconName = 'mdi-file-outline', color = '#aaa';
-                    if (['jpg', 'png', 'gif', 'svg', 'jpeg'].includes(ext)) { iconName = 'mdi-file-image'; color = '#8bc34a'; }
-                    else if (['mp4', 'webm'].includes(ext)) { iconName = 'mdi-file-video'; color = '#ff5722'; }
-                    else if (['mp3', 'wav'].includes(ext)) { iconName = 'mdi-file-music'; color = '#e91e63'; }
+                    const fileDiv = document.createElement('div'); fileDiv.className = `tree-item ${currentFile === fullPath ? 'active' : ''}`; fileDiv.draggable = true;
+                    const ext = key.split('.').pop().toLowerCase(); let iconName = 'mdi-file-outline', color = '#aaa';
+                    if (['jpg', 'png', 'gif'].includes(ext)) { iconName = 'mdi-file-image'; color = '#8bc34a'; }
                     else if (ext === 'html') { iconName = 'mdi-language-html5'; color = '#e34c26'; }
                     else if (ext === 'css') { iconName = 'mdi-language-css3'; color = '#264de4'; }
                     else if (ext === 'js') { iconName = 'mdi-language-javascript'; color = '#f7df1e'; }
-                    fileDiv.innerHTML = `<div class="chevron" style="visibility:hidden"></div><div class="tree-icon"><i class="mdi ${iconName}" style="color:${color}"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'file')" title="Eliminar Archivo"><i class="mdi mdi-delete-outline"></i></button>`;
+                    else if (ext === 'py') { iconName = 'mdi-language-python'; color = '#3776ab'; }
+                    fileDiv.innerHTML = `<div class="chevron" style="visibility:hidden"></div><div class="tree-icon"><i class="mdi ${iconName}" style="color:${color}"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'file')"><i class="mdi mdi-delete-outline"></i></button>`;
                     fileDiv.onclick = () => switchFile(fullPath);
                     fileDiv.ondragstart = (e) => { e.dataTransfer.setData('path', fullPath); fileDiv.style.opacity = 0.5; };
                     fileDiv.ondragend = () => fileDiv.style.opacity = 1;
@@ -332,77 +554,485 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         }
-
-        function handleDelete(path, type) {
-            const name = path.split('/').pop();
-            const confirmMsg = type === 'folder' ? `¿Eliminar carpeta "${name}"?` : `¿Eliminar archivo "${name}"?`;
-            if (confirm(confirmMsg)) {
-                let node = virtualFS; const parts = path.split('/'); const target = parts.pop(); for (let p of parts) node = node[p].content;
-                delete node[target];
-                openTabs = openTabs.filter(t => !t.startsWith(path));
-                if (currentFile === path || (type === 'folder' && currentFile.startsWith(path + '/'))) { currentFile = null; editor.setValue(''); if(openTabs.length > 0) switchFile(openTabs[0]); }
-                saveState(); updateSidebar();
-            }
-        }
-
+        function handleDelete(path, type) { if(confirm(`Eliminar ${path}?`)) { let node = virtualFS; const parts = path.split('/'); const target = parts.pop(); for (let p of parts) node = node[p].content; delete node[target]; openTabs = openTabs.filter(t => !t.startsWith(path)); if(currentFile === path) { currentFile = null; editor.setValue(''); if(openTabs.length > 0) switchFile(openTabs[0]); } saveState(); updateSidebar(); } }
         function clearSelection() { selectedFolder = null; document.querySelectorAll('.tree-item.selected').forEach(el => el.classList.remove('selected')); }
-        function switchFile(path) { if (currentFile) saveState(); currentFile = path; const content = getFileContent(path); editor.setValue(content || ''); const ext = path.split('.').pop(); const map = { js: 'javascript', html: 'html', css: 'css', json: 'json' }; monaco.editor.setModelLanguage(editor.getModel(), map[ext] || 'plaintext'); if (!openTabs.includes(path)) openTabs.push(path); updateTabs(); updateSidebar(); }
+        function switchFile(path) { if (currentFile) saveState(); currentFile = path; const content = getFileContent(path); editor.setValue(content || ''); const ext = path.split('.').pop(); const map = { js: 'javascript', html: 'html', css: 'css', json: 'json', py: 'python' }; monaco.editor.setModelLanguage(editor.getModel(), map[ext] || 'plaintext'); if (!openTabs.includes(path)) openTabs.push(path); updateTabs(); updateSidebar(); detectLanguage(); if (isLive && (ext === 'html' || ext === 'css' || ext === 'js')) updatePreview(); }
         function getFileContent(path) { const parts = path.split('/'); let node = virtualFS; for (let i = 0; i < parts.length; i++) { if (node[parts[i]]) { if (node[parts[i]].type === 'folder') node = node[parts[i]].content; else return node[parts[i]].content; } else return ''; } return ''; }
         function updateTabs() { const container = document.getElementById('tabs-container'); container.innerHTML = ''; openTabs.forEach(path => { const name = path.split('/').pop(); const div = document.createElement('div'); div.className = `tab ${path === currentFile ? 'active' : ''}`; div.innerHTML = `${name} <div class="tab-close" onclick="event.stopPropagation(); closeTab('${path}')"><i class="mdi mdi-close"></i></div>`; div.onclick = () => switchFile(path); container.appendChild(div); }); }
         function closeTab(path) { openTabs = openTabs.filter(f => f !== path); if (currentFile === path && openTabs.length > 0) switchFile(openTabs[openTabs.length - 1]); else if (openTabs.length === 0) editor.setValue(''); updateTabs(); }
-
-        // --- 5. Acciones Crear/Importar/Mover ---
-        function handleCreateFile() { const name = prompt("Nombre del archivo:", "nuevo.js"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'file', content: '' }; saveState(); updateSidebar(); switchFile(selectedFolder ? selectedFolder + '/' + name : name); } else alert("El archivo ya existe."); }
-        function handleCreateFolder() { const name = prompt("Nombre de la carpeta:", "nueva_carpeta"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'folder', content: {} }; saveState(); updateSidebar(); } }
-        function handleDrop(targetFolder, sourcePath) { if (!sourcePath || targetFolder === sourcePath) return; const srcParts = sourcePath.split('/'); const srcName = srcParts.pop(); let srcParent = virtualFS; for (let p of srcParts) srcParent = srcParent[p].content; const srcObj = srcParent[srcName]; let destParent = virtualFS; if (targetFolder) { const destParts = targetFolder.split('/'); for (let p of destParts) destParent = destParent[p].content; } if (!destParent[srcName]) { destParent[srcName] = srcObj; delete srcParent[srcName]; openTabs = openTabs.map(t => t === sourcePath ? (targetFolder ? targetFolder + '/' + srcName : srcName) : t); if (currentFile === sourcePath) currentFile = targetFolder ? targetFolder + '/' + srcName : srcName; saveState(); updateSidebar(); } else alert("Ya existe un archivo con ese nombre en la carpeta destino."); }
-        async function handleZipImport(file) { if (!file) return; const zip = new JSZip(); const content = await zip.loadAsync(file); const importPromises = []; content.forEach((relativePath, zipEntry) => { if (!zipEntry.dir) { importPromises.push(zipEntry.async("string").then(data => { let current = virtualFS; const parts = relativePath.split('/'); const fileName = parts.pop(); parts.forEach(part => { if (!current[part]) current[part] = { type: 'folder', content: {} }; current = current[part].content; }); current[fileName] = { type: 'file', content: data }; }).catch(() => {})); } }); await Promise.all(importPromises); saveState(); updateSidebar(); alert("Proyecto importado"); }
+        function handleCreateFile() { const name = prompt("Nombre:", "nuevo.py"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'file', content: '' }; saveState(); updateSidebar(); switchFile(selectedFolder ? selectedFolder + '/' + name : name); } else alert("Existe"); }
+        function handleCreateFolder() { const name = prompt("Carpeta:"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'folder', content: {} }; saveState(); updateSidebar(); } }
+        function handleDrop(targetFolder, sourcePath) { if (!sourcePath || targetFolder === sourcePath) return; const srcParts = sourcePath.split('/'); const srcName = srcParts.pop(); let srcParent = virtualFS; for (let p of srcParts) srcParent = srcParent[p].content; const srcObj = srcParent[srcName]; let destParent = virtualFS; if (targetFolder) { const destParts = targetFolder.split('/'); for (let p of destParts) destParent = destParent[p].content; } if (!destParent[srcName]) { destParent[srcName] = srcObj; delete srcParent[srcName]; saveState(); updateSidebar(); } }
+        async function handleZipImport(file) { if (!file) return; const zip = new JSZip(); const content = await zip.loadAsync(file); for(let fn in content.files) { if(!content.files[fn].dir) { const data = await content.files[fn].async("string"); let curr = virtualFS; let parts = fn.split('/'); let fname = parts.pop(); parts.forEach(p => { if(!curr[p]) curr[p] = {type:'folder', content:{}}; curr = curr[p].content; }); curr[fname] = {type:'file', content: data}; } } saveState(); updateSidebar(); }
         async function handleMediaImport(files) { if (!files.length) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } for (let file of files) { const reader = new FileReader(); reader.onload = (e) => { targetObj[file.name] = { type: 'file', content: e.target.result, isMedia: true }; saveState(); updateSidebar(); }; reader.readAsDataURL(file); } }
+        function toggleExplorer() { document.getElementById('sidebar').classList.toggle('hidden'); }
+        function execEditorCommand(cmd) { editor.trigger('keyboard', cmd, null); }
+        async function saveProjectAsZip() { const zip = new JSZip(); function add(obj, path) { for(let k in obj) { if(obj[k].type==='folder') add(obj[k].content, path+k+'/'); else { let c = obj[k].content; if(obj[k].isMedia && c.includes(',')) c = c.split(',')[1]; zip.file(path+k, c, {base64: obj[k].isMedia}); } } } add(virtualFS, ""); const blob = await zip.generateAsync({type:"blob"}); const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='proyecto.zip'; a.click(); }
+        function refreshExplorer() { updateSidebar(); }
+        function initResizer() { const r = document.getElementById('resizer'); const l = document.getElementById('editor-pane'); const rp = document.getElementById('preview-pane'); let x, w; r.addEventListener('mousedown', e => { x=e.clientX; w=l.getBoundingClientRect().width; document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); }); function mv(e) { const dx = e.clientX - x; const nw = (w+dx)*100/r.parentNode.getBoundingClientRect().width; l.style.width=nw+'%'; rp.style.width=(100-nw)+'%'; } function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); } }
+        
+        // Listener de mensajes para consola
+        window.addEventListener('message', e => {
+            if(e.data.type) logToConsole(e.data.type, e.data.msg);
+        });
+    </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CodeStudioPro</title>
+    
+    <!-- Librerías necesarias -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.2.96/css/materialdesignicons.min.css">
+    
+    <!-- Skulpt (Python en el navegador) -->
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
 
-        // --- 6. Preview (CORREGIDO) ---
+    <style>
+        :root {
+            --bg-main: #1e1e1e; --bg-sidebar: #252526; --bg-active: #094771; --bg-hover: #2a2d2e;
+            --bg-title: #323233; --accent: #007acc; --border: #3c3c3c; --text-main: #cccccc;
+            --text-muted: #858585; --selection: #007acc; --danger: #f14c4c;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; user-select: none; }
+        body { height: 100vh; width: 100vw; overflow: hidden; background-color: var(--bg-main); color: var(--text-main); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+        
+        /* --- PANTALLA DE INICIO (SPLASH) --- */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1e1e1e 0%, #252526 100%);
+            z-index: 9999; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center;
+            padding: 20px; transition: opacity 0.5s, visibility 0.5s;
+        }
+        #splash-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .splash-logo { font-size: 48px; color: var(--accent); margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; text-shadow: 0 0 10px rgba(0,122,204,0.5); }
+        .splash-sub { font-size: 16px; color: var(--text-muted); max-width: 600px; line-height: 1.5; margin-bottom: 30px; }
+        .splash-btn { padding: 12px 30px; background: var(--accent); color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; transition: transform 0.2s; margin: 5px; }
+        .splash-btn:hover { transform: scale(1.05); }
+        .splash-btn.secondary { background: #333; border: 1px solid var(--border); }
+        .splash-footer { position: absolute; bottom: 20px; font-size: 12px; color: #666; }
+        
+        /* --- Modal Info --- */
+        .info-modal-content { background: var(--bg-sidebar); padding: 30px; border-radius: 8px; max-width: 500px; text-align: left; line-height: 1.6; font-size: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .info-modal-content h2 { color: var(--accent); margin-bottom: 15px; text-align: center; }
+        .info-btn-fb { display: inline-flex; align-items: center; gap: 8px; background: #1877F2; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; margin-top: 15px; width: 100%; justify-content: center; font-weight: bold; }
+
+        /* --- Layout Principal --- */
+        .app-container { flex: 1; display: flex; overflow: hidden; }
+
+        /* --- Activity Bar (Color solicitado #007ACC) --- */
+        .activity-bar { width: 48px; background-color: var(--accent); display: flex; flex-direction: column; align-items: center; padding-top: 5px; border-right: 1px solid rgba(255,255,255,0.1); z-index: 20; }
+        .action-item { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgba(255,255,255,0.8); position: relative; }
+        .action-item:hover { color: white; background: rgba(255,255,255,0.1); }
+        .action-item.active { color: white; background: rgba(0,0,0,0.2); }
+        .action-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background-color: white; }
+
+        /* --- Sidebar --- */
+        .sidebar { width: 260px; min-width: 260px; background-color: var(--bg-sidebar); display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; transition: width 0.2s; z-index: 15; }
+        .sidebar.hidden { width: 0; min-width: 0; border-right: none; }
+        
+        /* Sidebar Title (Color solicitado #007ACC) */
+        .sidebar-title { padding: 10px 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); background: var(--bg-title); border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; }
+        
+        .explorer-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 8px; height: 28px; border-bottom: 1px solid var(--border); background: var(--bg-sidebar); }
+        .explorer-btn { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted); border-radius: 3px; font-size: 16px; }
+        .explorer-btn:hover { background: rgba(255,255,255,0.1); color: white; }
+        
+        /* Tree items */
+        .file-list { flex: 1; overflow-y: auto; padding-top: 4px; }
+        .tree-item { display: flex; align-items: center; padding: 4px 8px; cursor: pointer; font-size: 13px; color: var(--text-main); position: relative; border-left: 3px solid transparent; }
+        .tree-item:hover { background: var(--bg-hover); }
+        .tree-item:hover .delete-btn { opacity: 1; }
+        .tree-item.active { background: var(--bg-active); color: white; } 
+        .delete-btn { margin-left: auto; opacity: 0; color: var(--text-muted); padding: 2px; border-radius: 3px; background: transparent; border: none; cursor: pointer; display:flex; }
+        .delete-btn:hover { color: var(--danger); background: rgba(255,255,255,0.1); }
+        .tree-folder-content { padding-left: 12px; display: none; }
+        .tree-folder-content.open { display: block; }
+        .tree-icon { width: 16px; height: 16px; margin-right: 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+        .chevron { width: 16px; height: 16px; margin-right: 2px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 16px; transition: transform 0.1s; }
+        .chevron.open { transform: rotate(90deg); }
+
+        /* --- Editor Area --- */
+        .editor-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; z-index: 5; }
+        .editor-split-container { flex: 1; display: flex; overflow: hidden; position: relative; }
+        .editor-pane { flex: 1; display: flex; flex-direction: column; min-width: 150px; }
+        
+        .tabs-container { height: 35px; background: var(--bg-main); display: flex; overflow-x: auto; scrollbar-width: none; }
+        .tab { padding: 0 12px; height: 35px; display: flex; align-items: center; background: var(--bg-sidebar); color: #969696; cursor: pointer; font-size: 13px; border-right: 1px solid var(--border); white-space: nowrap; }
+        .tab.active { background: var(--bg-main); color: white; border-top: 1px solid var(--accent); }
+        .tab-close { margin-left: 8px; opacity: 0.6; border-radius: 4px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; }
+        .tab-close:hover { background: rgba(255,255,255,0.2); opacity: 1; }
+        #editor-container { flex: 1; overflow: hidden; }
+
+        /* Resizer & Preview */
+        .resizer { width: 5px; background: var(--border); cursor: ew-resize; z-index: 10; display: block; }
+        .resizer:hover, .resizer.active { background: var(--accent); }
+        .preview-pane { width: 0; background: white; display: flex; flex-direction: column; overflow: hidden; }
+        .preview-pane.open { width: 40%; min-width: 150px; }
+        .preview-header { height: 35px; background: var(--bg-sidebar); display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--border); justify-content: space-between; font-size: 12px; color: var(--text-main); flex-shrink: 0; }
+        #preview-title { color: var(--accent); font-weight: 500; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #preview-frame { flex: 1; border: none; background: white; width: 100%; height: 100%; }
+
+        /* Consola */
+        .bottom-panel { height: 0; background: var(--bg-sidebar); border-top: 1px solid var(--border); display: flex; flex-direction: column; transition: height 0.2s; z-index: 12; overflow: hidden;}
+        .bottom-panel.open { height: 200px; }
+        .panel-header { height: 30px; display: flex; align-items: center; padding: 0 10px; background: var(--bg-main); border-bottom: 1px solid var(--border); justify-content: space-between; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+        #console-output { flex: 1; padding: 10px; font-family: 'Consolas', monospace; font-size: 13px; overflow-y: auto; user-select: text; white-space: pre-wrap; }
+        .log-log { color: #ccc; } .log-error { color: var(--danger); } .log-warn { color: #cca700; } .log-info { color: var(--accent); }
+
+        /* Status Bar */
+        .status-bar { height: 22px; background-color: var(--accent); display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; color: white; align-items: center; z-index: 20; }
+        .status-group { display: flex; align-items: center; height: 100%; }
+        .status-item { padding: 0 8px; height: 100%; display: flex; align-items: center; cursor: pointer; }
+        .status-item:hover { background: rgba(255,255,255,0.12); }
+        /* Dropdown Tab Size */
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content { display: none; position: absolute; bottom: 100%; left: 0; background-color: var(--bg-sidebar); min-width: 100px; box-shadow: 0px -8px 16px 0px rgba(0,0,0,0.2); z-index: 1; border: 1px solid var(--border); border-bottom: none; }
+        .dropdown-content span { color: var(--text-main); padding: 8px 12px; text-decoration: none; display: block; font-size: 12px; }
+        .dropdown-content span:hover { background-color: var(--bg-hover); }
+        .dropdown:hover .dropdown-content { display: block; }
+
+        /* Modals */
+        .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.6); z-index: 100; display: none; justify-content: center; align-items: center; }
+        .modal-overlay.open { display: flex; }
+        .modal-box { background: var(--bg-sidebar); width: 90%; max-width: 600px; max-height: 80%; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; }
+        .modal-header { padding: 15px 20px; background: var(--bg-main); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .modal-body { padding: 20px; overflow-y: auto; }
+        .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #333; }
+        .setting-label h3 { font-size: 14px; margin-bottom: 4px; }
+        .setting-label p { font-size: 12px; color: var(--text-muted); }
+        select, input[type=number] { background: #3c3c3c; border: 1px solid #555; color: white; padding: 5px; border-radius: 4px; }
+
+        /* Extensiones */
+        .extension-item { display: flex; padding: 10px; border-bottom: 1px solid var(--border); }
+        .extension-item:hover { background: var(--bg-hover); }
+        .ext-icon { width: 42px; height: 42px; background: #333; margin-right: 10px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 24px; color: white; }
+        .ext-details { flex: 1; }
+        .ext-title { font-weight: bold; font-size: 14px; color: white; }
+        .ext-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+        .ext-btn { background: var(--accent); border: none; color: white; padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; height: fit-content; align-self: center; }
+        .ext-btn.installed { background: #388a34; pointer-events: none; }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .sidebar { position: absolute; left: 48px; top: 0; bottom: 0; z-index: 25; }
+            .sidebar.hidden { transform: translateX(-120%); width: 260px; }
+            .preview-pane.open { position: absolute; right: 0; top: 35px; bottom: 0; width: 100% !important; z-index: 5; }
+            .resizer { display: none !important; }
+            .touch-toolbar { position: fixed; bottom: 22px; left: 0; right: 0; height: 45px; background: rgba(37, 37, 38, 0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; padding: 0 5px; z-index: 100; }
+            .touch-btn { background: #333; border: none; color: white; width: 40px; height: 32px; border-radius: 4px; display: flex; justify-content: center; align-items: center; font-size: 18px; cursor: pointer; }
+        }
+        @media (min-width: 769px) { .touch-toolbar { display: none; } }
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. PANTALLA DE INICIO -->
+    <div id="splash-screen">
+        <div class="splash-logo"><i class="mdi mdi-code-braces"></i> CodeStudioPro</div>
+        <div class="splash-sub">
+            Un entorno de desarrollo ligero y potente, diseñado con el corazón para todos aquellos con hardware limitado. Porque la creatividad no debería tener requisitos de sistema.
+        </div>
+        <div style="display:flex; gap:10px;">
+            <button class="splash-btn" onclick="startApp()"><i class="mdi mdi-play"></i> Iniciar Editor</button>
+            <button class="splash-btn secondary" onclick="showInfo()"><i class="mdi mdi-information"></i> Info</button>
+        </div>
+        <div class="splash-footer">Creado por Aldo Arturo</div>
+    </div>
+
+    <!-- Modal Info Detallada -->
+    <div class="modal-overlay" id="info-modal" onclick="if(event.target === this) this.classList.remove('open')">
+        <div class="info-modal-content">
+            <h2>Sobre este Proyecto</h2>
+            <p>CodeStudioPro ha sido creado con el corazón y dedicado a las personas que han tenido muchas limitaciones porque su PC o computadora es bastante vieja y no puede tener VS Code oficial.</p>
+            <p style="margin-top:10px;">Por eso tenemos este mini proyecto que no es exactamente como el original, pero es bastante convincente y funcional.</p>
+            <p style="margin-top:10px;">Yo, Aldo Arturo, soy el creador de esto. ¡Espero lo disfruten!</p>
+            <a href="https://www.facebook.com/al2elbry/" target="_blank" class="info-btn-fb"><i class="mdi mdi-facebook"></i> Visitar mi Facebook</a>
+        </div>
+    </div>
+
+    <!-- APLICACIÓN PRINCIPAL -->
+    <div class="app-container">
+        
+        <!-- Activity Bar (Fondo #007ACC) -->
+        <div class="activity-bar">
+            <div class="action-item active" id="btn-explorer" title="Explorador" onclick="toggleExplorer()"><i class="mdi mdi-file-document-multiple-outline" style="font-size: 24px;"></i></div>
+            <div class="action-item" title="Extensiones" onclick="toggleExtensions()"><i class="mdi mdi-puzzle" style="font-size: 24px;"></i></div>
+            <div class="action-item" title="Guardar ZIP" onclick="saveProjectAsZip()"><i class="mdi mdi-folder-zip" style="font-size: 24px;"></i></div>
+            <div class="action-item" title="Consola" onclick="toggleConsole()"><i class="mdi mdi-console" style="font-size: 24px;"></i></div>
+            <div style="flex:1;"></div>
+            <div class="action-item" title="Configuración" onclick="toggleSettings()"><i class="mdi mdi-cog-outline" style="font-size: 24px;"></i></div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar hidden" id="sidebar">
+            <div class="sidebar-title" onclick="clearSelection()">
+                EXPLORADOR
+                <span style="font-size:10px; color:var(--text-muted)">CodeStudioPro</span>
+            </div>
+            <div class="explorer-toolbar">
+                <div class="explorer-btn" onclick="handleCreateFile()" title="Nuevo Archivo"><i class="mdi mdi-file-plus-outline"></i></div>
+                <div class="explorer-btn" onclick="handleCreateFolder()" title="Nueva Carpeta"><i class="mdi mdi-folder-plus-outline"></i></div>
+                <div class="explorer-btn" onclick="refreshExplorer()" title="Actualizar"><i class="mdi mdi-refresh"></i></div>
+                <div class="explorer-btn" onclick="document.getElementById('import-media-input').click()" title="Importar"><i class="mdi mdi-file-image-plus-outline"></i></div>
+                <input type="file" id="import-media-input" accept="image/*,video/*,audio/*" multiple onchange="handleMediaImport(this.files)">
+                <div class="explorer-btn" onclick="document.getElementById('import-zip-input').click()" title="Importar ZIP"><i class="mdi mdi-zip-box"></i></div>
+                <input type="file" id="import-zip-input" accept=".zip" onchange="handleZipImport(this.files[0])">
+            </div>
+            <div class="file-list" id="file-list"></div>
+        </div>
+
+        <!-- Editor Area -->
+        <div class="editor-area">
+            <div class="tabs-container" id="tabs-container"></div>
+            
+            <div class="editor-split-container">
+                <div class="editor-pane" id="editor-pane">
+                    <div id="editor-container"></div>
+                </div>
+                <div class="resizer" id="resizer"></div>
+                <div class="preview-pane open" id="preview-pane">
+                    <div class="preview-header">
+                        <span>VISTA PREVIA</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span id="preview-title" style="font-size: 11px; color: #007acc;"></span>
+                            <i class="mdi mdi-close" onclick="toggleLivePreview()" style="cursor:pointer"></i>
+                        </div>
+                    </div>
+                    <iframe id="preview-frame" sandbox="allow-scripts allow-same-origin"></iframe>
+                </div>
+            </div>
+            
+            <!-- Consola Mejorada -->
+            <div class="bottom-panel" id="bottom-panel">
+                <div class="panel-header">
+                    <span><i class="mdi mdi-console" style="margin-right:5px;"></i> CONSOLA</span>
+                    <div style="display:flex; gap:5px;">
+                        <i class="mdi mdi-delete" title="Limpiar" onclick="document.getElementById('console-output').innerHTML=''" style="cursor:pointer"></i>
+                        <i class="mdi mdi-close" onclick="toggleConsole()" style="cursor:pointer"></i>
+                    </div>
+                </div>
+                <div id="console-output"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+        <div class="status-group">
+            <!-- Selector de Tabulaciones -->
+            <div class="dropdown">
+                <div class="status-item" id="tab-size-btn">Espacios: 4</div>
+                <div class="dropdown-content">
+                    <span onclick="setTabSize(2)">2 Espacios</span>
+                    <span onclick="setTabSize(4)">4 Espacios</span>
+                    <span onclick="setTabSize(6)">6 Espacios</span>
+                    <span onclick="setTabSize(8)">8 Espacios</span>
+                </div>
+            </div>
+            <div class="status-item" onclick="runCode()"><i class="mdi mdi-play"></i> Ejecutar</div>
+        </div>
+        <div class="status-group">
+            <div class="status-item" id="status-lang">HTML</div>
+        </div>
+    </div>
+
+    <!-- Touch Toolbar -->
+    <div class="touch-toolbar">
+        <button class="touch-btn" onclick="execEditorCommand('undo')"><i class="mdi mdi-undo"></i></button>
+        <button class="touch-btn" onclick="execEditorCommand('redo')"><i class="mdi mdi-redo"></i></button>
+        <button class="touch-btn wide" onclick="execEditorCommand('tab')">Tab</button>
+        <button class="touch-btn" onclick="toggleLivePreview()" style="color: #4ec9b0;"><i class="mdi mdi-eye"></i></button>
+    </div>
+
+    <!-- Modales -->
+    <div class="modal-overlay" id="ext-modal"><div class="modal-box"><div class="modal-header">Extensiones <i class="mdi mdi-close" style="cursor:pointer" onclick="closeExtensionsModal()"></i></div><div class="modal-body" id="ext-list"></div></div></div>
+    <div class="modal-overlay" id="settings-modal"><div class="modal-box"><div class="modal-header">Configuración <i class="mdi mdi-close" style="cursor:pointer" onclick="closeSettingsModal()"></i></div><div class="modal-body" id="settings-body"></div></div></div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+    <script>
+        // --- Configuración Inicial ---
+        const DEFAULT_FS = {
+            'index.html': { type: 'file', content: `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>CodeStudioPro - Mi Proyecto</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app">
+        <h1>Hola Mundo</h1>
+        <p>Abre la consola para ver los logs.</p>
+    </div>
+    <script src="script.js"><\/script>
+</body>
+</html>` },
+            'style.css': { type: 'file', content: `body { background: #1e1e1e; color: white; font-family: sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n.app { text-align: center; }\nh1 { color: #007acc; }` },
+            'script.js': { type: 'file', content: `console.log("JavaScript funcionando");\nconsole.warn("Esto es una advertencia");` },
+            'main.py': { type: 'file', content: `# Python en el navegador!\nimport sys\n\nprint("Hola desde Python!")\nprint("Version:", sys.version)` }
+        };
+
+        let virtualFS = JSON.parse(localStorage.getItem('csp_fs')) || JSON.parse(JSON.stringify(DEFAULT_FS));
+        let currentFile = null;
+        let openTabs = [];
+        let selectedFolder = null;
+        let isLive = true;
+        let editor;
+        let installedExtensions = JSON.parse(localStorage.getItem('csp_ext') || '[]');
+        let currentFontSize = parseInt(localStorage.getItem('editor_font_size')) || 14;
+
+        // --- Funciones de UI ---
+        function startApp() { document.getElementById('splash-screen').classList.add('hidden'); }
+        function showInfo() { document.getElementById('info-modal').classList.add('open'); }
+        function closeExtensionsModal() { document.getElementById('ext-modal').classList.remove('open'); }
+        function closeSettingsModal() { document.getElementById('settings-modal').classList.remove('open'); }
+        
+        // --- Monaco Setup ---
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            // Definir tema personalizado
+            monaco.editor.defineTheme('csp-dark', {
+                base: 'vs-dark', inherit: true,
+                rules: [{ background: '1e1e1e' }],
+                colors: { 'editor.background': '#1e1e1e', 'editorLineNumber.foreground': '#858585' }
+            });
+
+            editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: '', theme: 'csp-dark',
+                automaticLayout: true, fontSize: currentFontSize, minimap: { enabled: false }, wordWrap: 'on', tabSize: 4
+            });
+
+            editor.onDidChangeModelContent(() => {
+                if (currentFile) {
+                    updateFileContent(currentFile, editor.getValue());
+                    saveState();
+                    if (isLive) updatePreview();
+                }
+                autoCloseTags();
+                detectLanguage();
+            });
+
+            initUI();
+            initExtensions();
+            initSettings();
+            initResizer();
+            
+            // Cargar Skulpt para Python
+            Sk.configure({ output: function(text) { logToConsole('log', text); }, read: function(x) { return Sk.builtinFiles.files[x]; } });
+        });
+        
+        function autoCloseTags() {
+            const model = editor.getModel();
+            const position = editor.getPosition();
+            if(!model || !position) return;
+            const lineContent = model.getLineContent(position.lineNumber);
+            const textToCursor = lineContent.substring(0, position.column - 1);
+            const match = textToCursor.match(/<([a-zA-Z][a-zA-Z0-9]*)\s*[^/]*>$/);
+            if (match && !['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'].includes(match[1].toLowerCase())) {
+                const tag = match[1]; const pos = position.clone();
+                editor.executeEdits("auto-close", [{ range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: `</${tag}>` }]);
+                editor.setPosition(pos);
+            }
+        }
+
+        function detectLanguage() {
+            const model = editor.getModel();
+            if(!model) return;
+            const id = model.getLanguageId();
+            document.getElementById('status-lang').innerText = id.toUpperCase();
+        }
+
+        function setTabSize(size) {
+            editor.updateOptions({ tabSize: size });
+            document.getElementById('tab-size-btn').innerText = `Espacios: ${size}`;
+        }
+
+        function setFontSize(size) {
+            currentFontSize = size;
+            editor.updateOptions({ fontSize: size });
+            localStorage.setItem('editor_font_size', size);
+            // Actualizar el valor en el input de configuración si está abierto
+            const fontSizeInput = document.querySelector('#settings-body input[type="number"]');
+            if (fontSizeInput) fontSizeInput.value = size;
+        }
+
+        // --- Consola ---
+        function logToConsole(type, msg) {
+            const output = document.getElementById('console-output');
+            const div = document.createElement('div');
+            div.className = `log-${type}`;
+            div.innerText = `> ${msg}`;
+            output.appendChild(div);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function toggleConsole() {
+            document.getElementById('bottom-panel').classList.toggle('open');
+        }
+
+        // --- Ejecución de Código (HTML/JS vs Python) ---
+        function runCode() {
+            toggleConsole();
+            const output = document.getElementById('console-output');
+            output.innerHTML = '';
+            
+            if (currentFile && currentFile.endsWith('.py')) {
+                logToConsole('info', `Ejecutando ${currentFile}...`);
+                try {
+                    Sk.misceval.asyncToPromise(function() {
+                        return Sk.importMainWithBody(currentFile, false, editor.getValue(), true);
+                    });
+                } catch(e) {
+                    logToConsole('error', e.toString());
+                }
+            } else {
+                updatePreview();
+            }
+        }
+
+        // --- Preview (Web) con extracción del título ---
         function updatePreview() {
             const iframe = document.getElementById('preview-frame');
             let html = getFileContent(findHtmlFile(virtualFS));
             if (!html) return;
 
-            // Resolver src y href correctamente convirtiéndolos a Data URIs o Blob URLs
-            // Usamos una expresión regular para encontrar href="..." y src="..."
-            html = html.replace(/(href|src)="([^"]+)"/g, (match, attr, url) => {
-                // Ignorar URLs externas o anclas
-                if (url.startsWith('http') || url.startsWith('//') || url.startsWith('#') || url.startsWith('data:')) return match;
+            // Extraer el título de la página
+            const titleMatch = html.match(/<title>(.*?)<\/title>/i);
+            const pageTitle = titleMatch ? titleMatch[1] : 'Sin título';
+            document.getElementById('preview-title').innerHTML = `<i class="mdi mdi-web"></i> ${pageTitle}`;
 
-                // Buscar el archivo en el sistema virtual
+            // Resolver enlaces
+            html = html.replace(/(href|src)="([^"]+)"/g, (match, attr, url) => {
+                if (url.startsWith('http') || url.startsWith('//') || url.startsWith('#') || url.startsWith('data:')) return match;
                 const fileObj = resolveFileObject(url);
-                
                 if (fileObj) {
-                    if (fileObj.isMedia) {
-                        // Si es multimedia (ya en base64), usarlo directamente
-                        return `${attr}="${fileObj.content}"`;
-                    } else {
-                        // Si es texto (CSS, JS), crear un Data URI con el contenido
-                        // Determinar MIME type
-                        const ext = url.split('.').pop().toLowerCase();
-                        const mimeTypes = { 'css': 'text/css', 'js': 'text/javascript', 'html': 'text/html' };
-                        const mime = mimeTypes[ext] || 'text/plain';
-                        
-                        // Codificar el contenido para que sea una URL válida
-                        // Usamos encodeURIComponent para manejar caracteres especiales
-                        return `${attr}="data:${mime};charset=utf-8,${encodeURIComponent(fileObj.content)}"`;
-                    }
+                    if (fileObj.isMedia) return `${attr}="${fileObj.content}"`;
+                    const ext = url.split('.').pop().toLowerCase();
+                    const mimeTypes = { 'css': 'text/css', 'js': 'text/javascript' };
+                    const mime = mimeTypes[ext] || 'text/plain';
+                    return `${attr}="data:${mime};charset=utf-8,${encodeURIComponent(fileObj.content)}"`;
                 }
-                return match; // Si no se encuentra el archivo, dejar el link como estaba
+                return match;
             });
 
-            // Inyectar hook de consola
+            // Hook de consola
             const consoleHook = `<script>
                 window.console = { 
                     log: m => parent.postMessage({type:'log', msg:JSON.stringify(m)}, '*'), 
                     error: m => parent.postMessage({type:'error', msg:m}, '*'),
                     warn: m => parent.postMessage({type:'warn', msg:m}, '*')
                 };
-                window.onerror = (msg, url, line) => parent.postMessage({type:'error', msg: msg + ' Line: ' + line}, '*');
+                window.onerror = (m,l,c) => parent.postMessage({type:'error', msg:m+' Line:'+c}, '*');
             <\/script>`;
-
-            // Escribir en el iframe
+            
             iframe.srcdoc = consoleHook + html;
         }
 
@@ -410,54 +1040,699 @@ document.addEventListener('DOMContentLoaded', () => {
             for(let k in obj) { if (obj[k].type === 'file' && k.endsWith('index.html')) return k; if (obj[k].type === 'folder') { let found = findHtmlFile(obj[k].content); if (found) return k + '/' + found; } }
             return Object.keys(obj).find(k => k.endsWith('.html')) || null;
         }
-
-        // Función para buscar archivo por nombre o ruta
-        function resolveFileObject(url, obj = virtualFS) {
-            // Intentar buscar por ruta exacta primero
-            const parts = url.split('/');
-            let current = obj;
-            let found = null;
-
-            // Búsqueda recursiva profunda
-            function search(node) {
-                for (let key in node) {
-                    const item = node[key];
-                    if (item.type === 'folder') {
-                        search(item.content);
-                    } else {
-                        // Coincidencia por nombre exacto o ruta
-                        if (key === url || key === parts[parts.length - 1]) {
-                            found = item;
-                            return;
-                        }
-                    }
-                }
-            }
-            search(obj);
-            return found;
-        }
-
+        function resolveFileObject(url, obj = virtualFS) { let found = null; function search(node) { for (let key in node) { if (node[key].type === 'folder') search(node[key].content); else if (key === url || key === url.split('/').pop()) found = node[key]; } } search(obj); return found; }
+        
         function toggleLivePreview() { const pane = document.getElementById('preview-pane'); const resizer = document.getElementById('resizer'); isLive = !isLive; pane.classList.toggle('open', isLive); resizer.style.display = isLive ? 'block' : 'none'; if (isLive) updatePreview(); }
 
-        // --- 7. Extensiones ---
+        // --- Extensiones ---
         const EXTENSION_REGISTRY = [
-            { id: 'monokai.theme-monokai-pro', name: 'Monokai Pro Theme', publisher: 'monokai', icon: 'palette' },
-            { id: 'vscodevim.vim', name: 'Vim Keybindings', publisher: 'vscodevim', icon: 'keyboard' },
-            { id: 'esbenp.prettier-vscode', name: 'Prettier', publisher: 'esbenp', icon: 'format-pilcrow' }
+            { id: 'monokai.theme', name: 'Monokai Pro', icon: 'palette', install: () => monaco.editor.setTheme('vs') },
+            { id: 'python.support', name: 'Python Support', icon: 'language-python', install: () => {} },
+            { id: 'prettier', name: 'Prettier', icon: 'format-pilcrow', install: () => {} }
         ];
+        
         function toggleExtensions() { const modal = document.getElementById('ext-modal'); modal.classList.toggle('open'); if (modal.classList.contains('open')) populateExtensions(); }
-        function populateExtensions() { const list = document.getElementById('ext-list'); list.innerHTML = ''; EXTENSION_REGISTRY.forEach(ext => { const isInstalled = installedExtensions.includes(ext.id); const div = document.createElement('div'); div.className = 'extension-item'; div.innerHTML = `<div class="ext-icon"><i class="mdi mdi-${ext.icon}"></i></div><div class="ext-details"><div class="ext-title">${ext.name}</div><div class="ext-desc">${ext.publisher}</div></div><button class="ext-btn ${isInstalled ? 'installed' : ''}" onclick="installExtension('${ext.id}')">${isInstalled ? 'Instalado' : 'Instalar'}</button>`; list.appendChild(div); }); }
-        function installExtension(id) { if (installedExtensions.includes(id)) return; if (id === 'monokai.theme-monokai-pro') { monaco.editor.defineTheme('monokai-pro', { base: 'vs-dark', inherit: true, rules: [{ background: '2D2A2E', token: '' }, { foreground: 'FFD866', token: 'comment' }, { foreground: 'FF6188', token: 'keyword' }, { foreground: 'A9DC76', token: 'string' }], colors: { 'editor.background': '#2D2A2E', 'editor.foreground': '#FCFCFA' } }); monaco.editor.setTheme('monokai-pro'); } installedExtensions.push(id); localStorage.setItem('csp_extensions', JSON.stringify(installedExtensions)); populateExtensions(); alert(`Extensión ${id} instalada.`); }
-        function initExtensions() { if (installedExtensions.includes('monokai.theme-monokai-pro')) { installExtension('monokai.theme-monokai-pro'); } }
+        function populateExtensions() {
+            const list = document.getElementById('ext-list'); list.innerHTML = '';
+            EXTENSION_REGISTRY.forEach(ext => {
+                const isInstalled = installedExtensions.includes(ext.id);
+                const div = document.createElement('div'); div.className = 'extension-item';
+                div.innerHTML = `<div class="ext-icon"><i class="mdi mdi-${ext.icon}"></i></div><div class="ext-details"><div class="ext-title">${ext.name}</div></div><button class="ext-btn ${isInstalled ? 'installed' : ''}" onclick="installExtension('${ext.id}')">${isInstalled ? 'Instalado' : 'Instalar'}</button>`;
+                list.appendChild(div);
+            });
+        }
+        function installExtension(id) { if(installedExtensions.includes(id)) return; installedExtensions.push(id); localStorage.setItem('csp_ext', JSON.stringify(installedExtensions)); populateExtensions(); alert('Extensión instalada!'); }
 
-        // --- Helpers ---
+        // --- Configuración ---
+        function toggleSettings() { document.getElementById('settings-modal').classList.toggle('open'); }
+        function initSettings() {
+            const body = document.getElementById('settings-body');
+            body.innerHTML = `
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Tamaño de Fuente</h3><p>Ajusta el tamaño de la fuente del editor</p></div>
+                    <input type="number" value="${currentFontSize}" min="8" max="30" step="1" onchange="setFontSize(parseInt(this.value))">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Word Wrap</h3><p>Ajuste de línea automático</p></div>
+                    <select onchange="editor.updateOptions({wordWrap: this.value})">
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Mini Map</h3><p>Mini mapa del código</p></div>
+                    <select onchange="editor.updateOptions({minimap: {enabled: this.value === 'true'}})">
+                        <option value="false">Off</option>
+                        <option value="true">On</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Tema del Editor</h3><p>Cambia la apariencia</p></div>
+                    <select onchange="editor.updateOptions({theme: this.value})">
+                        <option value="csp-dark">Dark (CSP)</option>
+                        <option value="vs-dark">Dark (VS)</option>
+                        <option value="vs">Light</option>
+                    </select>
+                </div>`;
+        }
+
+        // --- File System Helpers ---
+        function saveState() { localStorage.setItem('csp_fs', JSON.stringify(virtualFS)); }
+        function updateFileContent(path, content) { let node = virtualFS; const parts = path.split('/'); const fileName = parts.pop(); for (let part of parts) node = node[part].content; if (node[fileName]) node[fileName].content = content; }
+        function initUI() { updateSidebar(); if (isLive) updatePreview(); const firstFile = findFirstFile(virtualFS, ''); if (firstFile) switchFile(firstFile); }
+        function findFirstFile(obj, path) { for (let key in obj) { const item = obj[key]; const currentPath = path ? path + '/' + key : key; if (item.type === 'file') return currentPath; else { const found = findFirstFile(item.content, currentPath); if (found) return found; } } return null; }
+        function updateSidebar() { const list = document.getElementById('file-list'); list.innerHTML = ''; renderTree(virtualFS, list, ''); }
+        function renderTree(obj, parentEl, currentPath) {
+            const keys = Object.keys(obj).sort((a, b) => { if (obj[a].type === 'folder' && obj[b].type !== 'folder') return -1; if (obj[a].type !== 'folder' && obj[b].type === 'folder') return 1; return a.localeCompare(b); });
+            keys.forEach(key => {
+                const item = obj[key]; const fullPath = currentPath ? currentPath + '/' + key : key;
+                const div = document.createElement('div'); div.dataset.path = fullPath;
+                if (item.type === 'folder') {
+                    const header = document.createElement('div'); header.className = `tree-item ${selectedFolder === fullPath ? 'selected' : ''}`;
+                    header.innerHTML = `<div class="chevron"><i class="mdi mdi-chevron-right"></i></div><div class="tree-icon"><i class="mdi mdi-folder-outline"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'folder')"><i class="mdi mdi-delete-outline"></i></button>`;
+                    header.ondragover = (e) => { e.preventDefault(); header.classList.add('drag-over'); };
+                    header.ondragleave = () => header.classList.remove('drag-over');
+                    header.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); header.classList.remove('drag-over'); handleDrop(fullPath, e.dataTransfer.getData('path')); };
+                    header.onclick = (e) => { e.stopPropagation(); clearSelection(); selectedFolder = fullPath; header.classList.add('selected'); const content = div.querySelector('.tree-folder-content'); const icon = header.querySelector('.chevron i'); content.classList.toggle('open'); icon.className = content.classList.contains('open') ? 'mdi mdi-chevron-down' : 'mdi mdi-chevron-right'; };
+                    const content = document.createElement('div'); content.className = 'tree-folder-content';
+                    div.appendChild(header); div.appendChild(content); parentEl.appendChild(div);
+                    renderTree(item.content, content, fullPath);
+                } else {
+                    const fileDiv = document.createElement('div'); fileDiv.className = `tree-item ${currentFile === fullPath ? 'active' : ''}`; fileDiv.draggable = true;
+                    const ext = key.split('.').pop().toLowerCase(); let iconName = 'mdi-file-outline', color = '#aaa';
+                    if (['jpg', 'png', 'gif'].includes(ext)) { iconName = 'mdi-file-image'; color = '#8bc34a'; }
+                    else if (ext === 'html') { iconName = 'mdi-language-html5'; color = '#e34c26'; }
+                    else if (ext === 'css') { iconName = 'mdi-language-css3'; color = '#264de4'; }
+                    else if (ext === 'js') { iconName = 'mdi-language-javascript'; color = '#f7df1e'; }
+                    else if (ext === 'py') { iconName = 'mdi-language-python'; color = '#3776ab'; }
+                    fileDiv.innerHTML = `<div class="chevron" style="visibility:hidden"></div><div class="tree-icon"><i class="mdi ${iconName}" style="color:${color}"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'file')"><i class="mdi mdi-delete-outline"></i></button>`;
+                    fileDiv.onclick = () => switchFile(fullPath);
+                    fileDiv.ondragstart = (e) => { e.dataTransfer.setData('path', fullPath); fileDiv.style.opacity = 0.5; };
+                    fileDiv.ondragend = () => fileDiv.style.opacity = 1;
+                    parentEl.appendChild(fileDiv);
+                }
+            });
+        }
+        function handleDelete(path, type) { if(confirm(`Eliminar ${path}?`)) { let node = virtualFS; const parts = path.split('/'); const target = parts.pop(); for (let p of parts) node = node[p].content; delete node[target]; openTabs = openTabs.filter(t => !t.startsWith(path)); if(currentFile === path) { currentFile = null; editor.setValue(''); if(openTabs.length > 0) switchFile(openTabs[0]); } saveState(); updateSidebar(); } }
+        function clearSelection() { selectedFolder = null; document.querySelectorAll('.tree-item.selected').forEach(el => el.classList.remove('selected')); }
+        function switchFile(path) { if (currentFile) saveState(); currentFile = path; const content = getFileContent(path); editor.setValue(content || ''); const ext = path.split('.').pop(); const map = { js: 'javascript', html: 'html', css: 'css', json: 'json', py: 'python' }; monaco.editor.setModelLanguage(editor.getModel(), map[ext] || 'plaintext'); if (!openTabs.includes(path)) openTabs.push(path); updateTabs(); updateSidebar(); detectLanguage(); if (isLive && (ext === 'html' || ext === 'css' || ext === 'js')) updatePreview(); }
+        function getFileContent(path) { const parts = path.split('/'); let node = virtualFS; for (let i = 0; i < parts.length; i++) { if (node[parts[i]]) { if (node[parts[i]].type === 'folder') node = node[parts[i]].content; else return node[parts[i]].content; } else return ''; } return ''; }
+        function updateTabs() { const container = document.getElementById('tabs-container'); container.innerHTML = ''; openTabs.forEach(path => { const name = path.split('/').pop(); const div = document.createElement('div'); div.className = `tab ${path === currentFile ? 'active' : ''}`; div.innerHTML = `${name} <div class="tab-close" onclick="event.stopPropagation(); closeTab('${path}')"><i class="mdi mdi-close"></i></div>`; div.onclick = () => switchFile(path); container.appendChild(div); }); }
+        function closeTab(path) { openTabs = openTabs.filter(f => f !== path); if (currentFile === path && openTabs.length > 0) switchFile(openTabs[openTabs.length - 1]); else if (openTabs.length === 0) editor.setValue(''); updateTabs(); }
+        function handleCreateFile() { const name = prompt("Nombre:", "nuevo.py"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'file', content: '' }; saveState(); updateSidebar(); switchFile(selectedFolder ? selectedFolder + '/' + name : name); } else alert("Existe"); }
+        function handleCreateFolder() { const name = prompt("Carpeta:"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'folder', content: {} }; saveState(); updateSidebar(); } }
+        function handleDrop(targetFolder, sourcePath) { if (!sourcePath || targetFolder === sourcePath) return; const srcParts = sourcePath.split('/'); const srcName = srcParts.pop(); let srcParent = virtualFS; for (let p of srcParts) srcParent = srcParent[p].content; const srcObj = srcParent[srcName]; let destParent = virtualFS; if (targetFolder) { const destParts = targetFolder.split('/'); for (let p of destParts) destParent = destParent[p].content; } if (!destParent[srcName]) { destParent[srcName] = srcObj; delete srcParent[srcName]; saveState(); updateSidebar(); } }
+        async function handleZipImport(file) { if (!file) return; const zip = new JSZip(); const content = await zip.loadAsync(file); for(let fn in content.files) { if(!content.files[fn].dir) { const data = await content.files[fn].async("string"); let curr = virtualFS; let parts = fn.split('/'); let fname = parts.pop(); parts.forEach(p => { if(!curr[p]) curr[p] = {type:'folder', content:{}}; curr = curr[p].content; }); curr[fname] = {type:'file', content: data}; } } saveState(); updateSidebar(); }
+        async function handleMediaImport(files) { if (!files.length) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } for (let file of files) { const reader = new FileReader(); reader.onload = (e) => { targetObj[file.name] = { type: 'file', content: e.target.result, isMedia: true }; saveState(); updateSidebar(); }; reader.readAsDataURL(file); } }
         function toggleExplorer() { document.getElementById('sidebar').classList.toggle('hidden'); }
-        function toggleConsole() { document.getElementById('bottom-panel').classList.toggle('open'); }
         function execEditorCommand(cmd) { editor.trigger('keyboard', cmd, null); }
-        async function saveProjectAsZip() { const zip = new JSZip(); function addToZip(obj, path) { for(let key in obj) { const item = obj[key]; const fullPath = path + key; if(item.type === 'folder') { addToZip(item.content, fullPath + '/'); } else { let content = item.content; if (item.isMedia && content.includes(',')) content = content.split(',')[1]; zip.file(fullPath, content, {base64: item.isMedia || false}); } } } addToZip(virtualFS, ""); const blob = await zip.generateAsync({type: "blob"}); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'proyecto_codestudiopro.zip'; link.click(); }
+        async function saveProjectAsZip() { const zip = new JSZip(); function add(obj, path) { for(let k in obj) { if(obj[k].type==='folder') add(obj[k].content, path+k+'/'); else { let c = obj[k].content; if(obj[k].isMedia && c.includes(',')) c = c.split(',')[1]; zip.file(path+k, c, {base64: obj[k].isMedia}); } } } add(virtualFS, ""); const blob = await zip.generateAsync({type:"blob"}); const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='proyecto.zip'; a.click(); }
         function refreshExplorer() { updateSidebar(); }
-        function initResizer() { const resizer = document.getElementById('resizer'); const leftSide = document.getElementById('editor-pane'); const rightSide = document.getElementById('preview-pane'); let x = 0, leftWidth = 0; const mouseDownHandler = (e) => { x = e.clientX; leftWidth = leftSide.getBoundingClientRect().width; document.addEventListener('mousemove', mouseMoveHandler); document.addEventListener('mouseup', mouseUpHandler); resizer.classList.add('active'); }; const mouseMoveHandler = (e) => { const dx = e.clientX - x; const newLeftWidth = (leftWidth + dx) * 100 / resizer.parentNode.getBoundingClientRect().width; leftSide.style.width = `${newLeftWidth}%`; rightSide.style.width = `${100 - newLeftWidth}%`; }; const mouseUpHandler = () => { document.removeEventListener('mousemove', mouseMoveHandler); document.removeEventListener('mouseup', mouseUpHandler); resizer.classList.remove('active'); }; resizer.addEventListener('mousedown', mouseDownHandler); }
-        window.addEventListener('message', (e) => { if(e.data.type === 'log' || e.data.type === 'error' || e.data.type === 'warn') { const output = document.getElementById('console-output'); const div = document.createElement('div'); div.className = `log-${e.data.type}`; div.innerText = `> ${e.data.msg}`; output.appendChild(div); } });
+        function initResizer() { const r = document.getElementById('resizer'); const l = document.getElementById('editor-pane'); const rp = document.getElementById('preview-pane'); let x, w; r.addEventListener('mousedown', e => { x=e.clientX; w=l.getBoundingClientRect().width; document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); }); function mv(e) { const dx = e.clientX - x; const nw = (w+dx)*100/r.parentNode.getBoundingClientRect().width; l.style.width=nw+'%'; rp.style.width=(100-nw)+'%'; } function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); } }
+        
+        // Listener de mensajes para consola
+        window.addEventListener('message', e => {
+            if(e.data.type) logToConsole(e.data.type, e.data.msg);
+        });
+    </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CodeStudioPro</title>
+    
+    <!-- Librerías necesarias -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.2.96/css/materialdesignicons.min.css">
+    
+    <!-- Skulpt (Python en el navegador) -->
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #1e1e1e; --bg-sidebar: #252526; --bg-active: #094771; --bg-hover: #2a2d2e;
+            --bg-title: #323233; --accent: #007acc; --border: #3c3c3c; --text-main: #cccccc;
+            --text-muted: #858585; --selection: #007acc; --danger: #f14c4c;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; user-select: none; }
+        body { height: 100vh; width: 100vw; overflow: hidden; background-color: var(--bg-main); color: var(--text-main); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+        
+        /* --- PANTALLA DE INICIO (SPLASH) --- */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1e1e1e 0%, #252526 100%);
+            z-index: 9999; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center;
+            padding: 20px; transition: opacity 0.5s, visibility 0.5s;
+        }
+        #splash-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .splash-logo { font-size: 48px; color: var(--accent); margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; text-shadow: 0 0 10px rgba(0,122,204,0.5); }
+        .splash-sub { font-size: 16px; color: var(--text-muted); max-width: 600px; line-height: 1.5; margin-bottom: 30px; }
+        .splash-btn { padding: 12px 30px; background: var(--accent); color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; transition: transform 0.2s; margin: 5px; }
+        .splash-btn:hover { transform: scale(1.05); }
+        .splash-btn.secondary { background: #333; border: 1px solid var(--border); }
+        .splash-footer { position: absolute; bottom: 20px; font-size: 12px; color: #666; }
+        
+        /* --- Modal Info --- */
+        .info-modal-content { background: var(--bg-sidebar); padding: 30px; border-radius: 8px; max-width: 500px; text-align: left; line-height: 1.6; font-size: 14px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .info-modal-content h2 { color: var(--accent); margin-bottom: 15px; text-align: center; }
+        .info-btn-fb { display: inline-flex; align-items: center; gap: 8px; background: #1877F2; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; margin-top: 15px; width: 100%; justify-content: center; font-weight: bold; }
+
+        /* --- Layout Principal --- */
+        .app-container { flex: 1; display: flex; overflow: hidden; }
+
+        /* --- Activity Bar (Color solicitado #007ACC) --- */
+        .activity-bar { width: 48px; background-color: var(--accent); display: flex; flex-direction: column; align-items: center; padding-top: 5px; border-right: 1px solid rgba(255,255,255,0.1); z-index: 20; }
+        .action-item { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgba(255,255,255,0.8); position: relative; }
+        .action-item:hover { color: white; background: rgba(255,255,255,0.1); }
+        .action-item.active { color: white; background: rgba(0,0,0,0.2); }
+        .action-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background-color: white; }
+
+        /* --- Sidebar --- */
+        .sidebar { width: 260px; min-width: 260px; background-color: var(--bg-sidebar); display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; transition: width 0.2s; z-index: 15; }
+        .sidebar.hidden { width: 0; min-width: 0; border-right: none; }
+        
+        /* Sidebar Title (Color solicitado #007ACC) */
+        .sidebar-title { padding: 10px 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); background: var(--bg-title); border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; }
+        
+        .explorer-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 8px; height: 28px; border-bottom: 1px solid var(--border); background: var(--bg-sidebar); }
+        .explorer-btn { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted); border-radius: 3px; font-size: 16px; }
+        .explorer-btn:hover { background: rgba(255,255,255,0.1); color: white; }
+        
+        /* Tree items */
+        .file-list { flex: 1; overflow-y: auto; padding-top: 4px; }
+        .tree-item { display: flex; align-items: center; padding: 4px 8px; cursor: pointer; font-size: 13px; color: var(--text-main); position: relative; border-left: 3px solid transparent; }
+        .tree-item:hover { background: var(--bg-hover); }
+        .tree-item:hover .delete-btn { opacity: 1; }
+        .tree-item.active { background: var(--bg-active); color: white; } 
+        .delete-btn { margin-left: auto; opacity: 0; color: var(--text-muted); padding: 2px; border-radius: 3px; background: transparent; border: none; cursor: pointer; display:flex; }
+        .delete-btn:hover { color: var(--danger); background: rgba(255,255,255,0.1); }
+        .tree-folder-content { padding-left: 12px; display: none; }
+        .tree-folder-content.open { display: block; }
+        .tree-icon { width: 16px; height: 16px; margin-right: 6px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+        .chevron { width: 16px; height: 16px; margin-right: 2px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 16px; transition: transform 0.1s; }
+        .chevron.open { transform: rotate(90deg); }
+
+        /* --- Editor Area --- */
+        .editor-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; z-index: 5; }
+        .editor-split-container { flex: 1; display: flex; overflow: hidden; position: relative; }
+        .editor-pane { flex: 1; display: flex; flex-direction: column; min-width: 150px; }
+        
+        .tabs-container { height: 35px; background: var(--bg-main); display: flex; overflow-x: auto; scrollbar-width: none; }
+        .tab { padding: 0 12px; height: 35px; display: flex; align-items: center; background: var(--bg-sidebar); color: #969696; cursor: pointer; font-size: 13px; border-right: 1px solid var(--border); white-space: nowrap; }
+        .tab.active { background: var(--bg-main); color: white; border-top: 1px solid var(--accent); }
+        .tab-close { margin-left: 8px; opacity: 0.6; border-radius: 4px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; }
+        .tab-close:hover { background: rgba(255,255,255,0.2); opacity: 1; }
+        #editor-container { flex: 1; overflow: hidden; }
+
+        /* Resizer & Preview */
+        .resizer { width: 5px; background: var(--border); cursor: ew-resize; z-index: 10; display: block; }
+        .resizer:hover, .resizer.active { background: var(--accent); }
+        .preview-pane { width: 0; background: white; display: flex; flex-direction: column; overflow: hidden; }
+        .preview-pane.open { width: 40%; min-width: 150px; }
+        .preview-header { height: 35px; background: var(--bg-sidebar); display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--border); justify-content: space-between; font-size: 12px; color: var(--text-main); flex-shrink: 0; }
+        #preview-title { color: var(--accent); font-weight: 500; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #preview-frame { flex: 1; border: none; background: white; width: 100%; height: 100%; }
+
+        /* Consola */
+        .bottom-panel { height: 0; background: var(--bg-sidebar); border-top: 1px solid var(--border); display: flex; flex-direction: column; transition: height 0.2s; z-index: 12; overflow: hidden;}
+        .bottom-panel.open { height: 200px; }
+        .panel-header { height: 30px; display: flex; align-items: center; padding: 0 10px; background: var(--bg-main); border-bottom: 1px solid var(--border); justify-content: space-between; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+        #console-output { flex: 1; padding: 10px; font-family: 'Consolas', monospace; font-size: 13px; overflow-y: auto; user-select: text; white-space: pre-wrap; }
+        .log-log { color: #ccc; } .log-error { color: var(--danger); } .log-warn { color: #cca700; } .log-info { color: var(--accent); }
+
+        /* Status Bar */
+        .status-bar { height: 22px; background-color: var(--accent); display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; color: white; align-items: center; z-index: 20; }
+        .status-group { display: flex; align-items: center; height: 100%; }
+        .status-item { padding: 0 8px; height: 100%; display: flex; align-items: center; cursor: pointer; }
+        .status-item:hover { background: rgba(255,255,255,0.12); }
+        /* Dropdown Tab Size */
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content { display: none; position: absolute; bottom: 100%; left: 0; background-color: var(--bg-sidebar); min-width: 100px; box-shadow: 0px -8px 16px 0px rgba(0,0,0,0.2); z-index: 1; border: 1px solid var(--border); border-bottom: none; }
+        .dropdown-content span { color: var(--text-main); padding: 8px 12px; text-decoration: none; display: block; font-size: 12px; }
+        .dropdown-content span:hover { background-color: var(--bg-hover); }
+        .dropdown:hover .dropdown-content { display: block; }
+
+        /* Modals */
+        .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.6); z-index: 100; display: none; justify-content: center; align-items: center; }
+        .modal-overlay.open { display: flex; }
+        .modal-box { background: var(--bg-sidebar); width: 90%; max-width: 600px; max-height: 80%; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; }
+        .modal-header { padding: 15px 20px; background: var(--bg-main); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .modal-body { padding: 20px; overflow-y: auto; }
+        .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #333; }
+        .setting-label h3 { font-size: 14px; margin-bottom: 4px; }
+        .setting-label p { font-size: 12px; color: var(--text-muted); }
+        select, input[type=number] { background: #3c3c3c; border: 1px solid #555; color: white; padding: 5px; border-radius: 4px; }
+
+        /* Extensiones */
+        .extension-item { display: flex; padding: 10px; border-bottom: 1px solid var(--border); }
+        .extension-item:hover { background: var(--bg-hover); }
+        .ext-icon { width: 42px; height: 42px; background: #333; margin-right: 10px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 24px; color: white; }
+        .ext-details { flex: 1; }
+        .ext-title { font-weight: bold; font-size: 14px; color: white; }
+        .ext-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+        .ext-btn { background: var(--accent); border: none; color: white; padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; height: fit-content; align-self: center; }
+        .ext-btn.installed { background: #388a34; pointer-events: none; }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .sidebar { position: absolute; left: 48px; top: 0; bottom: 0; z-index: 25; }
+            .sidebar.hidden { transform: translateX(-120%); width: 260px; }
+            .preview-pane.open { position: absolute; right: 0; top: 35px; bottom: 0; width: 100% !important; z-index: 5; }
+            .resizer { display: none !important; }
+            .touch-toolbar { position: fixed; bottom: 22px; left: 0; right: 0; height: 45px; background: rgba(37, 37, 38, 0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; padding: 0 5px; z-index: 100; }
+            .touch-btn { background: #333; border: none; color: white; width: 40px; height: 32px; border-radius: 4px; display: flex; justify-content: center; align-items: center; font-size: 18px; cursor: pointer; }
+        }
+        @media (min-width: 769px) { .touch-toolbar { display: none; } }
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. PANTALLA DE INICIO -->
+    <div id="splash-screen">
+        <div class="splash-logo"><i class="mdi mdi-code-braces"></i> CodeStudioPro</div>
+        <div class="splash-sub">
+            Un entorno de desarrollo ligero y potente, diseñado con el corazón para todos aquellos con hardware limitado. Porque la creatividad no debería tener requisitos de sistema.
+        </div>
+        <div style="display:flex; gap:10px;">
+            <button class="splash-btn" onclick="startApp()"><i class="mdi mdi-play"></i> Iniciar Editor</button>
+            <button class="splash-btn secondary" onclick="showInfo()"><i class="mdi mdi-information"></i> Info</button>
+        </div>
+        <div class="splash-footer">Creado por Aldo Arturo</div>
+    </div>
+
+    <!-- Modal Info Detallada -->
+    <div class="modal-overlay" id="info-modal" onclick="if(event.target === this) this.classList.remove('open')">
+        <div class="info-modal-content">
+            <h2>Sobre este Proyecto</h2>
+            <p>CodeStudioPro ha sido creado con el corazón y dedicado a las personas que han tenido muchas limitaciones porque su PC o computadora es bastante vieja y no puede tener VS Code oficial.</p>
+            <p style="margin-top:10px;">Por eso tenemos este mini proyecto que no es exactamente como el original, pero es bastante convincente y funcional.</p>
+            <p style="margin-top:10px;">Yo, Aldo Arturo, soy el creador de esto. ¡Espero lo disfruten!</p>
+            <a href="https://www.facebook.com/al2elbry/" target="_blank" class="info-btn-fb"><i class="mdi mdi-facebook"></i> Visitar mi Facebook</a>
+        </div>
+    </div>
+
+    <!-- APLICACIÓN PRINCIPAL -->
+    <div class="app-container">
+        
+        <!-- Activity Bar (Fondo #007ACC) -->
+        <div class="activity-bar">
+            <div class="action-item active" id="btn-explorer" title="Explorador" onclick="toggleExplorer()"><i class="mdi mdi-file-document-multiple-outline" style="font-size: 24px;"></i></div>
+            <div class="action-item" title="Extensiones" onclick="toggleExtensions()"><i class="mdi mdi-puzzle" style="font-size: 24px;"></i></div>
+            <div class="action-item" title="Guardar ZIP" onclick="saveProjectAsZip()"><i class="mdi mdi-folder-zip" style="font-size: 24px;"></i></div>
+            <div class="action-item" title="Consola" onclick="toggleConsole()"><i class="mdi mdi-console" style="font-size: 24px;"></i></div>
+            <div style="flex:1;"></div>
+            <div class="action-item" title="Configuración" onclick="toggleSettings()"><i class="mdi mdi-cog-outline" style="font-size: 24px;"></i></div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar hidden" id="sidebar">
+            <div class="sidebar-title" onclick="clearSelection()">
+                EXPLORADOR
+                <span style="font-size:10px; color:var(--text-muted)">CodeStudioPro</span>
+            </div>
+            <div class="explorer-toolbar">
+                <div class="explorer-btn" onclick="handleCreateFile()" title="Nuevo Archivo"><i class="mdi mdi-file-plus-outline"></i></div>
+                <div class="explorer-btn" onclick="handleCreateFolder()" title="Nueva Carpeta"><i class="mdi mdi-folder-plus-outline"></i></div>
+                <div class="explorer-btn" onclick="refreshExplorer()" title="Actualizar"><i class="mdi mdi-refresh"></i></div>
+                <div class="explorer-btn" onclick="document.getElementById('import-media-input').click()" title="Importar"><i class="mdi mdi-file-image-plus-outline"></i></div>
+                <input type="file" id="import-media-input" accept="image/*,video/*,audio/*" multiple onchange="handleMediaImport(this.files)">
+                <div class="explorer-btn" onclick="document.getElementById('import-zip-input').click()" title="Importar ZIP"><i class="mdi mdi-zip-box"></i></div>
+                <input type="file" id="import-zip-input" accept=".zip" onchange="handleZipImport(this.files[0])">
+            </div>
+            <div class="file-list" id="file-list"></div>
+        </div>
+
+        <!-- Editor Area -->
+        <div class="editor-area">
+            <div class="tabs-container" id="tabs-container"></div>
+            
+            <div class="editor-split-container">
+                <div class="editor-pane" id="editor-pane">
+                    <div id="editor-container"></div>
+                </div>
+                <div class="resizer" id="resizer"></div>
+                <div class="preview-pane open" id="preview-pane">
+                    <div class="preview-header">
+                        <span>VISTA PREVIA</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span id="preview-title" style="font-size: 11px; color: #007acc;"></span>
+                            <i class="mdi mdi-close" onclick="toggleLivePreview()" style="cursor:pointer"></i>
+                        </div>
+                    </div>
+                    <iframe id="preview-frame" sandbox="allow-scripts allow-same-origin"></iframe>
+                </div>
+            </div>
+            
+            <!-- Consola Mejorada -->
+            <div class="bottom-panel" id="bottom-panel">
+                <div class="panel-header">
+                    <span><i class="mdi mdi-console" style="margin-right:5px;"></i> CONSOLA</span>
+                    <div style="display:flex; gap:5px;">
+                        <i class="mdi mdi-delete" title="Limpiar" onclick="document.getElementById('console-output').innerHTML=''" style="cursor:pointer"></i>
+                        <i class="mdi mdi-close" onclick="toggleConsole()" style="cursor:pointer"></i>
+                    </div>
+                </div>
+                <div id="console-output"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+        <div class="status-group">
+            <!-- Selector de Tabulaciones -->
+            <div class="dropdown">
+                <div class="status-item" id="tab-size-btn">Espacios: 4</div>
+                <div class="dropdown-content">
+                    <span onclick="setTabSize(2)">2 Espacios</span>
+                    <span onclick="setTabSize(4)">4 Espacios</span>
+                    <span onclick="setTabSize(6)">6 Espacios</span>
+                    <span onclick="setTabSize(8)">8 Espacios</span>
+                </div>
+            </div>
+            <div class="status-item" onclick="runCode()"><i class="mdi mdi-play"></i> Ejecutar</div>
+        </div>
+        <div class="status-group">
+            <div class="status-item" id="status-lang">HTML</div>
+        </div>
+    </div>
+
+    <!-- Touch Toolbar -->
+    <div class="touch-toolbar">
+        <button class="touch-btn" onclick="execEditorCommand('undo')"><i class="mdi mdi-undo"></i></button>
+        <button class="touch-btn" onclick="execEditorCommand('redo')"><i class="mdi mdi-redo"></i></button>
+        <button class="touch-btn wide" onclick="execEditorCommand('tab')">Tab</button>
+        <button class="touch-btn" onclick="toggleLivePreview()" style="color: #4ec9b0;"><i class="mdi mdi-eye"></i></button>
+    </div>
+
+    <!-- Modales -->
+    <div class="modal-overlay" id="ext-modal"><div class="modal-box"><div class="modal-header">Extensiones <i class="mdi mdi-close" style="cursor:pointer" onclick="closeExtensionsModal()"></i></div><div class="modal-body" id="ext-list"></div></div></div>
+    <div class="modal-overlay" id="settings-modal"><div class="modal-box"><div class="modal-header">Configuración <i class="mdi mdi-close" style="cursor:pointer" onclick="closeSettingsModal()"></i></div><div class="modal-body" id="settings-body"></div></div></div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+    <script>
+        // --- Configuración Inicial ---
+        const DEFAULT_FS = {
+            'index.html': { type: 'file', content: `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>CodeStudioPro - Mi Proyecto</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app">
+        <h1>Hola Mundo</h1>
+        <p>Abre la consola para ver los logs.</p>
+    </div>
+    <script src="script.js"><\/script>
+</body>
+</html>` },
+            'style.css': { type: 'file', content: `body { background: #1e1e1e; color: white; font-family: sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n.app { text-align: center; }\nh1 { color: #007acc; }` },
+            'script.js': { type: 'file', content: `console.log("JavaScript funcionando");\nconsole.warn("Esto es una advertencia");` },
+            'main.py': { type: 'file', content: `# Python en el navegador!\nimport sys\n\nprint("Hola desde Python!")\nprint("Version:", sys.version)` }
+        };
+
+        let virtualFS = JSON.parse(localStorage.getItem('csp_fs')) || JSON.parse(JSON.stringify(DEFAULT_FS));
+        let currentFile = null;
+        let openTabs = [];
+        let selectedFolder = null;
+        let isLive = true;
+        let editor;
+        let installedExtensions = JSON.parse(localStorage.getItem('csp_ext') || '[]');
+        let currentFontSize = parseInt(localStorage.getItem('editor_font_size')) || 14;
+
+        // --- Funciones de UI ---
+        function startApp() { document.getElementById('splash-screen').classList.add('hidden'); }
+        function showInfo() { document.getElementById('info-modal').classList.add('open'); }
+        function closeExtensionsModal() { document.getElementById('ext-modal').classList.remove('open'); }
+        function closeSettingsModal() { document.getElementById('settings-modal').classList.remove('open'); }
+        
+        // --- Monaco Setup ---
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            // Definir tema personalizado
+            monaco.editor.defineTheme('csp-dark', {
+                base: 'vs-dark', inherit: true,
+                rules: [{ background: '1e1e1e' }],
+                colors: { 'editor.background': '#1e1e1e', 'editorLineNumber.foreground': '#858585' }
+            });
+
+            editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: '', theme: 'csp-dark',
+                automaticLayout: true, fontSize: currentFontSize, minimap: { enabled: false }, wordWrap: 'on', tabSize: 4
+            });
+
+            editor.onDidChangeModelContent(() => {
+                if (currentFile) {
+                    updateFileContent(currentFile, editor.getValue());
+                    saveState();
+                    if (isLive) updatePreview();
+                }
+                autoCloseTags();
+                detectLanguage();
+            });
+
+            initUI();
+            initExtensions();
+            initSettings();
+            initResizer();
+            
+            // Cargar Skulpt para Python
+            Sk.configure({ output: function(text) { logToConsole('log', text); }, read: function(x) { return Sk.builtinFiles.files[x]; } });
+        });
+        
+        function autoCloseTags() {
+            const model = editor.getModel();
+            const position = editor.getPosition();
+            if(!model || !position) return;
+            const lineContent = model.getLineContent(position.lineNumber);
+            const textToCursor = lineContent.substring(0, position.column - 1);
+            const match = textToCursor.match(/<([a-zA-Z][a-zA-Z0-9]*)\s*[^/]*>$/);
+            if (match && !['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'].includes(match[1].toLowerCase())) {
+                const tag = match[1]; const pos = position.clone();
+                editor.executeEdits("auto-close", [{ range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: `</${tag}>` }]);
+                editor.setPosition(pos);
+            }
+        }
+
+        function detectLanguage() {
+            const model = editor.getModel();
+            if(!model) return;
+            const id = model.getLanguageId();
+            document.getElementById('status-lang').innerText = id.toUpperCase();
+        }
+
+        function setTabSize(size) {
+            editor.updateOptions({ tabSize: size });
+            document.getElementById('tab-size-btn').innerText = `Espacios: ${size}`;
+        }
+
+        function setFontSize(size) {
+            currentFontSize = size;
+            editor.updateOptions({ fontSize: size });
+            localStorage.setItem('editor_font_size', size);
+            // Actualizar el valor en el input de configuración si está abierto
+            const fontSizeInput = document.querySelector('#settings-body input[type="number"]');
+            if (fontSizeInput) fontSizeInput.value = size;
+        }
+
+        // --- Consola ---
+        function logToConsole(type, msg) {
+            const output = document.getElementById('console-output');
+            const div = document.createElement('div');
+            div.className = `log-${type}`;
+            div.innerText = `> ${msg}`;
+            output.appendChild(div);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function toggleConsole() {
+            document.getElementById('bottom-panel').classList.toggle('open');
+        }
+
+        // --- Ejecución de Código (HTML/JS vs Python) ---
+        function runCode() {
+            toggleConsole();
+            const output = document.getElementById('console-output');
+            output.innerHTML = '';
+            
+            if (currentFile && currentFile.endsWith('.py')) {
+                logToConsole('info', `Ejecutando ${currentFile}...`);
+                try {
+                    Sk.misceval.asyncToPromise(function() {
+                        return Sk.importMainWithBody(currentFile, false, editor.getValue(), true);
+                    });
+                } catch(e) {
+                    logToConsole('error', e.toString());
+                }
+            } else {
+                updatePreview();
+            }
+        }
+
+        // --- Preview (Web) con extracción del título ---
+        function updatePreview() {
+            const iframe = document.getElementById('preview-frame');
+            let html = getFileContent(findHtmlFile(virtualFS));
+            if (!html) return;
+
+            // Extraer el título de la página
+            const titleMatch = html.match(/<title>(.*?)<\/title>/i);
+            const pageTitle = titleMatch ? titleMatch[1] : 'Sin título';
+            document.getElementById('preview-title').innerHTML = `<i class="mdi mdi-web"></i> ${pageTitle}`;
+
+            // Resolver enlaces
+            html = html.replace(/(href|src)="([^"]+)"/g, (match, attr, url) => {
+                if (url.startsWith('http') || url.startsWith('//') || url.startsWith('#') || url.startsWith('data:')) return match;
+                const fileObj = resolveFileObject(url);
+                if (fileObj) {
+                    if (fileObj.isMedia) return `${attr}="${fileObj.content}"`;
+                    const ext = url.split('.').pop().toLowerCase();
+                    const mimeTypes = { 'css': 'text/css', 'js': 'text/javascript' };
+                    const mime = mimeTypes[ext] || 'text/plain';
+                    return `${attr}="data:${mime};charset=utf-8,${encodeURIComponent(fileObj.content)}"`;
+                }
+                return match;
+            });
+
+            // Hook de consola
+            const consoleHook = `<script>
+                window.console = { 
+                    log: m => parent.postMessage({type:'log', msg:JSON.stringify(m)}, '*'), 
+                    error: m => parent.postMessage({type:'error', msg:m}, '*'),
+                    warn: m => parent.postMessage({type:'warn', msg:m}, '*')
+                };
+                window.onerror = (m,l,c) => parent.postMessage({type:'error', msg:m+' Line:'+c}, '*');
+            <\/script>`;
+            
+            iframe.srcdoc = consoleHook + html;
+        }
+
+        function findHtmlFile(obj) {
+            for(let k in obj) { if (obj[k].type === 'file' && k.endsWith('index.html')) return k; if (obj[k].type === 'folder') { let found = findHtmlFile(obj[k].content); if (found) return k + '/' + found; } }
+            return Object.keys(obj).find(k => k.endsWith('.html')) || null;
+        }
+        function resolveFileObject(url, obj = virtualFS) { let found = null; function search(node) { for (let key in node) { if (node[key].type === 'folder') search(node[key].content); else if (key === url || key === url.split('/').pop()) found = node[key]; } } search(obj); return found; }
+        
+        function toggleLivePreview() { const pane = document.getElementById('preview-pane'); const resizer = document.getElementById('resizer'); isLive = !isLive; pane.classList.toggle('open', isLive); resizer.style.display = isLive ? 'block' : 'none'; if (isLive) updatePreview(); }
+
+        // --- Extensiones ---
+        const EXTENSION_REGISTRY = [
+            { id: 'monokai.theme', name: 'Monokai Pro', icon: 'palette', install: () => monaco.editor.setTheme('vs') },
+            { id: 'python.support', name: 'Python Support', icon: 'language-python', install: () => {} },
+            { id: 'prettier', name: 'Prettier', icon: 'format-pilcrow', install: () => {} }
+        ];
+        
+        function toggleExtensions() { const modal = document.getElementById('ext-modal'); modal.classList.toggle('open'); if (modal.classList.contains('open')) populateExtensions(); }
+        function populateExtensions() {
+            const list = document.getElementById('ext-list'); list.innerHTML = '';
+            EXTENSION_REGISTRY.forEach(ext => {
+                const isInstalled = installedExtensions.includes(ext.id);
+                const div = document.createElement('div'); div.className = 'extension-item';
+                div.innerHTML = `<div class="ext-icon"><i class="mdi mdi-${ext.icon}"></i></div><div class="ext-details"><div class="ext-title">${ext.name}</div></div><button class="ext-btn ${isInstalled ? 'installed' : ''}" onclick="installExtension('${ext.id}')">${isInstalled ? 'Instalado' : 'Instalar'}</button>`;
+                list.appendChild(div);
+            });
+        }
+        function installExtension(id) { if(installedExtensions.includes(id)) return; installedExtensions.push(id); localStorage.setItem('csp_ext', JSON.stringify(installedExtensions)); populateExtensions(); alert('Extensión instalada!'); }
+
+        // --- Configuración ---
+        function toggleSettings() { document.getElementById('settings-modal').classList.toggle('open'); }
+        function initSettings() {
+            const body = document.getElementById('settings-body');
+            body.innerHTML = `
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Tamaño de Fuente</h3><p>Ajusta el tamaño de la fuente del editor</p></div>
+                    <input type="number" value="${currentFontSize}" min="8" max="30" step="1" onchange="setFontSize(parseInt(this.value))">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Word Wrap</h3><p>Ajuste de línea automático</p></div>
+                    <select onchange="editor.updateOptions({wordWrap: this.value})">
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Mini Map</h3><p>Mini mapa del código</p></div>
+                    <select onchange="editor.updateOptions({minimap: {enabled: this.value === 'true'}})">
+                        <option value="false">Off</option>
+                        <option value="true">On</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label"><h3>Tema del Editor</h3><p>Cambia la apariencia</p></div>
+                    <select onchange="editor.updateOptions({theme: this.value})">
+                        <option value="csp-dark">Dark (CSP)</option>
+                        <option value="vs-dark">Dark (VS)</option>
+                        <option value="vs">Light</option>
+                    </select>
+                </div>`;
+        }
+
+        // --- File System Helpers ---
+        function saveState() { localStorage.setItem('csp_fs', JSON.stringify(virtualFS)); }
+        function updateFileContent(path, content) { let node = virtualFS; const parts = path.split('/'); const fileName = parts.pop(); for (let part of parts) node = node[part].content; if (node[fileName]) node[fileName].content = content; }
+        function initUI() { updateSidebar(); if (isLive) updatePreview(); const firstFile = findFirstFile(virtualFS, ''); if (firstFile) switchFile(firstFile); }
+        function findFirstFile(obj, path) { for (let key in obj) { const item = obj[key]; const currentPath = path ? path + '/' + key : key; if (item.type === 'file') return currentPath; else { const found = findFirstFile(item.content, currentPath); if (found) return found; } } return null; }
+        function updateSidebar() { const list = document.getElementById('file-list'); list.innerHTML = ''; renderTree(virtualFS, list, ''); }
+        function renderTree(obj, parentEl, currentPath) {
+            const keys = Object.keys(obj).sort((a, b) => { if (obj[a].type === 'folder' && obj[b].type !== 'folder') return -1; if (obj[a].type !== 'folder' && obj[b].type === 'folder') return 1; return a.localeCompare(b); });
+            keys.forEach(key => {
+                const item = obj[key]; const fullPath = currentPath ? currentPath + '/' + key : key;
+                const div = document.createElement('div'); div.dataset.path = fullPath;
+                if (item.type === 'folder') {
+                    const header = document.createElement('div'); header.className = `tree-item ${selectedFolder === fullPath ? 'selected' : ''}`;
+                    header.innerHTML = `<div class="chevron"><i class="mdi mdi-chevron-right"></i></div><div class="tree-icon"><i class="mdi mdi-folder-outline"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'folder')"><i class="mdi mdi-delete-outline"></i></button>`;
+                    header.ondragover = (e) => { e.preventDefault(); header.classList.add('drag-over'); };
+                    header.ondragleave = () => header.classList.remove('drag-over');
+                    header.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); header.classList.remove('drag-over'); handleDrop(fullPath, e.dataTransfer.getData('path')); };
+                    header.onclick = (e) => { e.stopPropagation(); clearSelection(); selectedFolder = fullPath; header.classList.add('selected'); const content = div.querySelector('.tree-folder-content'); const icon = header.querySelector('.chevron i'); content.classList.toggle('open'); icon.className = content.classList.contains('open') ? 'mdi mdi-chevron-down' : 'mdi mdi-chevron-right'; };
+                    const content = document.createElement('div'); content.className = 'tree-folder-content';
+                    div.appendChild(header); div.appendChild(content); parentEl.appendChild(div);
+                    renderTree(item.content, content, fullPath);
+                } else {
+                    const fileDiv = document.createElement('div'); fileDiv.className = `tree-item ${currentFile === fullPath ? 'active' : ''}`; fileDiv.draggable = true;
+                    const ext = key.split('.').pop().toLowerCase(); let iconName = 'mdi-file-outline', color = '#aaa';
+                    if (['jpg', 'png', 'gif'].includes(ext)) { iconName = 'mdi-file-image'; color = '#8bc34a'; }
+                    else if (ext === 'html') { iconName = 'mdi-language-html5'; color = '#e34c26'; }
+                    else if (ext === 'css') { iconName = 'mdi-language-css3'; color = '#264de4'; }
+                    else if (ext === 'js') { iconName = 'mdi-language-javascript'; color = '#f7df1e'; }
+                    else if (ext === 'py') { iconName = 'mdi-language-python'; color = '#3776ab'; }
+                    fileDiv.innerHTML = `<div class="chevron" style="visibility:hidden"></div><div class="tree-icon"><i class="mdi ${iconName}" style="color:${color}"></i></div><span style="pointer-events:none; flex:1;">${key}</span><button class="delete-btn" onclick="event.stopPropagation(); handleDelete('${fullPath}', 'file')"><i class="mdi mdi-delete-outline"></i></button>`;
+                    fileDiv.onclick = () => switchFile(fullPath);
+                    fileDiv.ondragstart = (e) => { e.dataTransfer.setData('path', fullPath); fileDiv.style.opacity = 0.5; };
+                    fileDiv.ondragend = () => fileDiv.style.opacity = 1;
+                    parentEl.appendChild(fileDiv);
+                }
+            });
+        }
+        function handleDelete(path, type) { if(confirm(`Eliminar ${path}?`)) { let node = virtualFS; const parts = path.split('/'); const target = parts.pop(); for (let p of parts) node = node[p].content; delete node[target]; openTabs = openTabs.filter(t => !t.startsWith(path)); if(currentFile === path) { currentFile = null; editor.setValue(''); if(openTabs.length > 0) switchFile(openTabs[0]); } saveState(); updateSidebar(); } }
+        function clearSelection() { selectedFolder = null; document.querySelectorAll('.tree-item.selected').forEach(el => el.classList.remove('selected')); }
+        function switchFile(path) { if (currentFile) saveState(); currentFile = path; const content = getFileContent(path); editor.setValue(content || ''); const ext = path.split('.').pop(); const map = { js: 'javascript', html: 'html', css: 'css', json: 'json', py: 'python' }; monaco.editor.setModelLanguage(editor.getModel(), map[ext] || 'plaintext'); if (!openTabs.includes(path)) openTabs.push(path); updateTabs(); updateSidebar(); detectLanguage(); if (isLive && (ext === 'html' || ext === 'css' || ext === 'js')) updatePreview(); }
+        function getFileContent(path) { const parts = path.split('/'); let node = virtualFS; for (let i = 0; i < parts.length; i++) { if (node[parts[i]]) { if (node[parts[i]].type === 'folder') node = node[parts[i]].content; else return node[parts[i]].content; } else return ''; } return ''; }
+        function updateTabs() { const container = document.getElementById('tabs-container'); container.innerHTML = ''; openTabs.forEach(path => { const name = path.split('/').pop(); const div = document.createElement('div'); div.className = `tab ${path === currentFile ? 'active' : ''}`; div.innerHTML = `${name} <div class="tab-close" onclick="event.stopPropagation(); closeTab('${path}')"><i class="mdi mdi-close"></i></div>`; div.onclick = () => switchFile(path); container.appendChild(div); }); }
+        function closeTab(path) { openTabs = openTabs.filter(f => f !== path); if (currentFile === path && openTabs.length > 0) switchFile(openTabs[openTabs.length - 1]); else if (openTabs.length === 0) editor.setValue(''); updateTabs(); }
+        function handleCreateFile() { const name = prompt("Nombre:", "nuevo.py"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'file', content: '' }; saveState(); updateSidebar(); switchFile(selectedFolder ? selectedFolder + '/' + name : name); } else alert("Existe"); }
+        function handleCreateFolder() { const name = prompt("Carpeta:"); if (!name) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } if (!targetObj[name]) { targetObj[name] = { type: 'folder', content: {} }; saveState(); updateSidebar(); } }
+        function handleDrop(targetFolder, sourcePath) { if (!sourcePath || targetFolder === sourcePath) return; const srcParts = sourcePath.split('/'); const srcName = srcParts.pop(); let srcParent = virtualFS; for (let p of srcParts) srcParent = srcParent[p].content; const srcObj = srcParent[srcName]; let destParent = virtualFS; if (targetFolder) { const destParts = targetFolder.split('/'); for (let p of destParts) destParent = destParent[p].content; } if (!destParent[srcName]) { destParent[srcName] = srcObj; delete srcParent[srcName]; saveState(); updateSidebar(); } }
+        async function handleZipImport(file) { if (!file) return; const zip = new JSZip(); const content = await zip.loadAsync(file); for(let fn in content.files) { if(!content.files[fn].dir) { const data = await content.files[fn].async("string"); let curr = virtualFS; let parts = fn.split('/'); let fname = parts.pop(); parts.forEach(p => { if(!curr[p]) curr[p] = {type:'folder', content:{}}; curr = curr[p].content; }); curr[fname] = {type:'file', content: data}; } } saveState(); updateSidebar(); }
+        async function handleMediaImport(files) { if (!files.length) return; let targetObj = virtualFS; if (selectedFolder) { const parts = selectedFolder.split('/'); for (let p of parts) targetObj = targetObj[p].content; } for (let file of files) { const reader = new FileReader(); reader.onload = (e) => { targetObj[file.name] = { type: 'file', content: e.target.result, isMedia: true }; saveState(); updateSidebar(); }; reader.readAsDataURL(file); } }
+        function toggleExplorer() { document.getElementById('sidebar').classList.toggle('hidden'); }
+        function execEditorCommand(cmd) { editor.trigger('keyboard', cmd, null); }
+        async function saveProjectAsZip() { const zip = new JSZip(); function add(obj, path) { for(let k in obj) { if(obj[k].type==='folder') add(obj[k].content, path+k+'/'); else { let c = obj[k].content; if(obj[k].isMedia && c.includes(',')) c = c.split(',')[1]; zip.file(path+k, c, {base64: obj[k].isMedia}); } } } add(virtualFS, ""); const blob = await zip.generateAsync({type:"blob"}); const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='proyecto.zip'; a.click(); }
+        function refreshExplorer() { updateSidebar(); }
+        function initResizer() { const r = document.getElementById('resizer'); const l = document.getElementById('editor-pane'); const rp = document.getElementById('preview-pane'); let x, w; r.addEventListener('mousedown', e => { x=e.clientX; w=l.getBoundingClientRect().width; document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); }); function mv(e) { const dx = e.clientX - x; const nw = (w+dx)*100/r.parentNode.getBoundingClientRect().width; l.style.width=nw+'%'; rp.style.width=(100-nw)+'%'; } function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); } }
+        
+        // Listener de mensajes para consola
+        window.addEventListener('message', e => {
+            if(e.data.type) logToConsole(e.data.type, e.data.msg);
+        });
     </script>
 </body>
 </html>
